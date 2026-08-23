@@ -126,6 +126,14 @@ class OverlayService : Service(), SurfaceHolder.Callback {
          */
         private const val PASSTHROUGH_ALPHA = 0.5f
 
+        /**
+         * The most a window of ours may paint at while still letting touches
+         * reach whatever is behind it. Android blocks a touch passing through
+         * another UID's window once its opacity goes over
+         * `maximum_obscuring_opacity_for_touch`, which is 0.8 by default.
+         */
+        private const val MAX_PASSTHROUGH_OBSCURING_ALPHA = 0.8f
+
         /** Start with the libretro shim as the frame source, not the screen. */
         const val EXTRA_SHIM_MODE = "extra_shim_mode"
         const val EXTRA_PROJECTION_DATA = "extra_projection_data"
@@ -184,6 +192,19 @@ class OverlayService : Service(), SurfaceHolder.Callback {
 
     /** False while the target app is off screen. */
     private var isRenderingActive = true
+
+    /**
+     * Whether the foreground app can actually be observed, as opposed to
+     * assumed. False means usage access is missing or no target app has been
+     * identified - the two cases where rendering is left on because there is no
+     * way to know any better. Nothing that takes something away from other apps
+     * may key off [isRenderingActive] alone; it has to ask this too.
+     */
+    private val foregroundIsKnown: Boolean
+        get() = hasUsageAccess && targetPackage != null
+
+    /** Last value of [foregroundIsKnown] the window was configured for. */
+    private var lastForegroundKnown = false
 
     private var screenWidth = 0
     private var screenHeight = 0
@@ -638,7 +659,21 @@ class OverlayService : Service(), SurfaceHolder.Callback {
      */
     private fun updateTargetForegroundState() {
         val monitor = foregroundMonitor ?: return
+        // Re-read rather than trusting what was true when the service started.
+        // Usage access can be granted while this is running, and the degraded
+        // "cannot tell, so paint everywhere" state it selects is precisely the
+        // state someone grants it to get out of. One AppOps query per poll.
+        hasUsageAccess = ForegroundAppMonitor.hasUsageAccess(this)
         val target = targetPackage
+
+        // Certainty is an input to the window's flags and opacity, so a change
+        // in it has to be re-applied even when the render state below does not
+        // move - otherwise granting usage access mid-session leaves the picture
+        // pinned at the reduced opacity until the next app switch.
+        if (foregroundIsKnown != lastForegroundKnown) {
+            lastForegroundKnown = foregroundIsKnown
+            applyRenderingState()
+        }
 
         val shouldRender = when {
             !hasUsageAccess -> true
@@ -1163,16 +1198,42 @@ class OverlayService : Service(), SurfaceHolder.Callback {
         // getting through anyway - and it is a handheld with physical controls.
         // The flag and the low alpha both come back the moment we stop
         // painting, which is when reaching the launcher actually matters.
+        /*
+         * Giving up FLAG_NOT_TOUCHABLE requires KNOWING the game is in front,
+         * not merely rendering.
+         *
+         * updateTargetForegroundState paints unconditionally when it cannot
+         * tell what is in the foreground - no usage access, or no target app
+         * identified. That is the right call for the picture. It was the wrong
+         * call for touch: this branch turned "we cannot tell" into a
+         * full-screen touchable window over the launcher, and every tap on the
+         * device went into it. Physical controls still worked, the notification
+         * shade still opened - both are handled above us - so it presented as
+         * "the touchscreen died", with no way to connect it to this app.
+         *
+         * Reported on a Pocket Micro where RetroArch had not been identified
+         * yet, which is exactly the uncertain case. The picture stays; only
+         * the touch grab is now conditional on actually knowing.
+         */
+        val certain = foregroundIsKnown
         val base = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-        params.flags = if (obscuring) {
+        params.flags = if (obscuring && certain) {
             base
         } else {
             base or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         }
 
-        val wanted = if (obscuring) 1.0f else PASSTHROUGH_ALPHA
+        // Full opacity is only safe alongside giving up NOT_TOUCHABLE. Keeping
+        // the flag AND painting at 1.0 would hand touches to the system's
+        // obscuring check instead, which drops them just as dead - the limit is
+        // 0.8, so that is what an uncertain overlay paints at.
+        val wanted = when {
+            !obscuring -> PASSTHROUGH_ALPHA
+            certain -> 1.0f
+            else -> MAX_PASSTHROUGH_OBSCURING_ALPHA
+        }
         // Always re-applied, never short-circuited on the cached value: this
         // controls whether the enhanced picture is visible at all, and a local
         // field that has drifted out of step with the real window would make
