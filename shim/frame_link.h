@@ -69,6 +69,13 @@ void frame_link_set_hw_render(bool hardware_rendered);
 void frame_link_set_core(const char *core_file);
 
 /*
+ * Tell the app the installed core is older than the one its APK carries, so it
+ * can say so. Nothing else can work this out: the app cannot read RetroArch's
+ * core directory, and RetroArch never re-installs a core on its own.
+ */
+void frame_link_set_stale(bool stale);
+
+/*
  * Tell the app RetroArch is about to draw a message of its own.
  *
  * In direct mode the app shows the CORE's frame, which is taken before

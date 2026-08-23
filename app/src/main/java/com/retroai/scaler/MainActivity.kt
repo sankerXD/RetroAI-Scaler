@@ -640,6 +640,12 @@ class MainActivity : AppCompatActivity() {
          * actually met - and gone again the moment the session for it ends or
          * the app is restarted (see HardwareCoreNotice).
          */
+        // Sticky for the session once raised: the shim only reports it while a
+        // game is running, so clearing it the moment RetroArch closes would
+        // erase the message before the player is back here to read it.
+        findViewById<View>(R.id.tvStaleCore).visibility =
+            if (ShimFrameService.staleCoreInstalled) View.VISIBLE else View.GONE
+
         val needsCapture = HardwareCoreNotice.pending()
         cardSpecial.visibility = if (needsCapture) View.VISIBLE else View.GONE
         if (needsCapture) {

@@ -12,6 +12,6 @@
         android:layout_width="4dp"
         android:layout_height="32dp"
         android:layout_gravity="center"
-        android:background="#FFFFFF" />
+        android:background="@drawable/bg_edge_tab_grip" />
 
 </FrameLayout>

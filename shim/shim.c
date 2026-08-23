@@ -56,6 +56,9 @@
 #define CORES_FILE "/storage/emulated/0/RetroAIScaler/shim/cores.txt"
 /* What is actually on disk, written back for the app. See report_installed. */
 #define INSTALLED_FILE "/storage/emulated/0/RetroAIScaler/shim/installed.txt"
+/* Where the app writes the copy of this shim that its APK carries. Compared
+ * against ourselves - see installed_copy_is_stale. */
+#define STAGED_DIR "/storage/emulated/0/RetroAIScaler/cores/"
 #define CORE_SUFFIX "_libretro_android.so"
 /* Appended to display_name in our copy of a core's .info, so the two can be
  * told apart in RetroArch's core list. See install_info_file. */
@@ -425,6 +428,57 @@ static void invalidate_stale_info_cache(const char *info_dir, const char *our_in
  */
 static void install_info_file(const char *self_dir, const char *self_base,
                               const char *core_base);
+
+/*
+ * Whether the copy of us RetroArch loaded is older than the one the app ships.
+ *
+ * Updating the APK refreshes the staged copy on /sdcard, but NOTHING updates
+ * the core the player installed into RetroArch by hand - that keeps running
+ * until they walk "Install or Restore a Core" again. So a fix can ship,
+ * install cleanly, and be entirely absent at runtime while the app reports
+ * itself up to date and the shim reports itself working. Neither half is in a
+ * position to notice, because neither can see the other's file.
+ *
+ * This one can see both, so it just compares them. No version number to bump
+ * by hand and forget, and no agreement between C and Kotlin about how to hash.
+ *
+ * Any error means "cannot tell", which reports as NOT stale: a reinstall
+ * prompt that fires because a file would not open is worse than no prompt.
+ */
+static bool installed_copy_is_stale(void)
+{
+    char staged[PATH_MAX];
+    char mine[PATH_MAX];
+    struct stat sa, sb;
+    FILE *fa, *fb;
+    bool stale = false;
+
+    if ((size_t)snprintf(staged, sizeof(staged), "%s%s", STAGED_DIR, g_self_base)
+            >= sizeof(staged))
+        return false;
+    if ((size_t)snprintf(mine, sizeof(mine), "%s%s", g_self_dir, g_self_base)
+            >= sizeof(mine))
+        return false;
+
+    if (stat(staged, &sa) != 0 || stat(mine, &sb) != 0) return false;
+    if (sa.st_size != sb.st_size) return true;
+
+    fa = fopen(staged, "rb");
+    fb = fopen(mine, "rb");
+    if (fa && fb) {
+        char ba[8192], bb[8192];
+        for (;;) {
+            size_t na = fread(ba, 1, sizeof(ba), fa);
+            size_t nb = fread(bb, 1, sizeof(bb), fb);
+            if (na != nb)                  { stale = true; break; }
+            if (na == 0)                   break;
+            if (memcmp(ba, bb, na) != 0)   { stale = true; break; }
+        }
+    }
+    if (fa) fclose(fa);
+    if (fb) fclose(fb);
+    return stale;
+}
 
 /* Cheap first, exact second: a different size settles it without reading, and
  * a new build almost always is one. Equal sizes fall through to the bytes. */
@@ -841,6 +895,15 @@ static void load_once(void)
     /* After the core is known to be good, so a failure here can never be
      * confused with a failure to load. Purely additive and idempotent. */
     install_info_file(g_self_dir, g_self_base, g_core_base);
+
+    /* Are we the shim the app currently ships? See installed_copy_is_stale. */
+    {
+        bool stale = installed_copy_is_stale();
+        frame_link_set_stale(stale);
+        if (stale)
+            LOGI("the installed core does not match the app's staged copy - "
+                 "the player needs to reinstall it");
+    }
 
     /* Last, and only once the core is known good: a failure here must never be
      * confused with a failure to load, and there is nothing to replicate for if

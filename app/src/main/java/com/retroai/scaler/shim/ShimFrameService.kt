@@ -112,6 +112,13 @@ class ShimFrameService : Service() {
             private set
 
         /**
+         * Whether the core installed in RetroArch is from an older build than
+         * this one. Set from the shim's notice - see the `stale` branch.
+         */
+        @Volatile
+        var staleCoreInstalled = false
+
+        /**
          * Deadline until which RetroArch's own output should be visible, on
          * elapsedRealtime. See the "event" key in handleNotice.
          */
@@ -207,6 +214,7 @@ class ShimFrameService : Service() {
         averageFps = 0.0
         liveConnections.set(0)
         hardwareRenderedCore = false
+        staleCoreInstalled = false
         coreFile = null
         stopping = false
         isRunning = true
@@ -336,6 +344,13 @@ class ShimFrameService : Service() {
             val value = line.substringAfter('=', "")
             when (key) {
                 "hw_render" -> hardwareRenderedCore = value == "1"
+                /*
+                 * The shim compared the copy RetroArch loaded against the one
+                 * this APK stages, and they differ - so the player installed
+                 * the core from an older build and every change since is
+                 * absent at runtime. Only the shim can see both files.
+                 */
+                "stale" -> staleCoreInstalled = value == "1"
                 /*
                  * RetroArch is about to draw a message of its own, which the
                  * overlay would otherwise be sitting on top of. Recorded as a

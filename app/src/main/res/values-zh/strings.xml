@@ -224,6 +224,7 @@
     <string name="shim_guide_retroarch">RA 设置：\n\n1. 菜单 → 加载核心 → 安装或还原核心，加载\n%1$s\n\n2. 菜单 → 加载核心，选中列表里的「vbam_shim_libretro_android.so」。</string>
     <string name="shim_guide_launcher">天马G 设置：\n\n回到本 APP，点击【2 · 覆盖天马G配置】。</string>
     <string name="shim_reload_hint">⚠ 如果 AI 增强没生效，先刷新前端缓存：天马G → 设置 → 重新加载。</string>
+    <string name="shim_stale_core">● RA 里装的核心是旧版本，本次更新不会生效。请重新走一遍上面的【1 · 设置核心】。</string>
     <string name="shim_stage_failed">核心文件写不进去：\n%1$s\n\n基本都是没给「所有文件访问」权限。授权之后再点一次这个按钮。</string>
     <string name="reload_notice_title">需要重新加载游戏库</string>
     <string name="reload_notice_body">回到天马G：设置 → 重新加载。\n\n如果你用的是原版天马G（非大光圈修改版），请无视。</string>

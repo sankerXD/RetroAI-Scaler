@@ -78,6 +78,7 @@ static atomic_uint   g_rotation;
 static int           g_sock = -1;
 static bool          g_warned_oversize;
 static atomic_bool   g_hw_render;
+static atomic_bool   g_stale;
 static atomic_bool   g_notice_sent;
 static char          g_core_file[128];
 
@@ -229,8 +230,9 @@ static void *sender_main(void *unused)
 
         if (!atomic_load(&g_notice_sent)) {
             char line[256];
-            snprintf(line, sizeof(line), "hw_render=%d\ncore=%s",
+            snprintf(line, sizeof(line), "hw_render=%d\nstale=%d\ncore=%s",
                      atomic_load(&g_hw_render) ? 1 : 0,
+                     atomic_load(&g_stale) ? 1 : 0,
                      g_core_file[0] ? g_core_file : "unknown");
             struct wire_header n;
             memset(&n, 0, sizeof(n));
@@ -376,6 +378,15 @@ void frame_link_set_rotation(unsigned rotation)
 void frame_link_set_core(const char *core_file)
 {
     if (core_file) snprintf(g_core_file, sizeof(g_core_file), "%s", core_file);
+}
+
+void frame_link_set_stale(bool stale)
+{
+    atomic_store(&g_stale, stale);
+    /* Rides the repeating identity notice rather than being a one-shot event:
+     * the app may connect after this was worked out, and "your core is out of
+     * date" is exactly the message that must not depend on arriving first. */
+    atomic_store(&g_notice_sent, false);
 }
 
 void frame_link_set_hw_render(bool hardware_rendered)

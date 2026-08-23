@@ -306,6 +306,27 @@
                     android:text="@string/shim_reload_hint"
                     android:textColor="@color/accent_orange"
                     android:textSize="11sp" />
+
+                <!--
+                    Only the shim can raise this. Updating the APK refreshes the
+                    staged copy, but nothing updates the core already installed
+                    in RetroArch - so a fix can ship, install, and be absent at
+                    runtime while both halves report success. The shim reads
+                    both files and says when they differ.
+
+                    Red rather than amber: the line above is advice, this is a
+                    statement that the thing is currently not working.
+                -->
+                <TextView
+                    android:id="@+id/tvStaleCore"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/shim_stale_core"
+                    android:textColor="@color/accent_red"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
 
