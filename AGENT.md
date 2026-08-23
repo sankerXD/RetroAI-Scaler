@@ -686,6 +686,22 @@ Android 12+ 的不可信触摸规则：**跨 UID** 的窗口不透明度超限�
 >
 > 实测结果：`frame=[0,-1280][960,-640]`，桌面连点无 `Untrusted touch`（之前每点必有）；切回 RetroArch 窗口回到 `y=0 alpha=1.0`。
 
+### 10.4b 前台服务类型必须是"实际在干的那件事"（2026-08-23）
+
+`OverlayService` 的 manifest 只声明了 `android:foregroundServiceType="mediaProjection"`，而 **`startForeground(id, notification)` 不带类型参数时，会按 manifest 里声明的\*\*全部\*\*类型去校验**。于是从 Android 14 起，系统要求先有一个活着的投屏会话才准启动这个服务——**而直连模式永远没有**：帧是 shim 送来的，MediaProjection 只是 GPU 核心的兜底。
+
+结果是 `onCreate` 里抛 `SecurityException`，**按下按钮当场闪退**，且只在 Android 14+ 上：
+
+```
+SecurityException: Starting FGS with type mediaProjection ... requires
+  [FOREGROUND_SERVICE_MEDIA_PROJECTION] and any of [CAPTURE_VIDEO_OUTPUT, android:project_media]
+at OverlayService.onCreate
+```
+
+> **为什么能一路发到正式版**：Air Mini 是 Android 11、Pocket Micro 是 13，**两台都根本不做这个校验**。自从默认帧源换成 shim，这个声明就一直是错的，但没有任何东西有资格说出来——直到一台 Android 16 的机器接上。**旧机器全绿不等于声明是对的，只等于旧机器不检查。**
+
+现在启动时声明 `specialUse`，只在**真的去拿投屏**的那一刻（`getMediaProjection` 之前）升级成 `mediaProjection`。manifest 两个类型都声明。API < 34 仍走两参数版本——那些版本既不校验类型，也压根不认识 `specialUse`。
+
 ### 10.5 旋转
 
 `screenWidth/Height` 原先在 `onCreate()` 锁死且全项目无旋转处理。竖向原生面板上这个问题被放大。现在由 `surfaceChanged` 驱动重建，两个要点：

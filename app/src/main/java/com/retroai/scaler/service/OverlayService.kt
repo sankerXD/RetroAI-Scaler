@@ -10,6 +10,7 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -407,12 +408,49 @@ class OverlayService : Service(), SurfaceHolder.Callback {
         }
     }
 
+    /**
+     * Goes foreground as the type this service is ACTUALLY running as.
+     *
+     * The manifest used to declare `mediaProjection` alone, and
+     * `startForeground(id, notification)` with no type argument validates
+     * against every type declared there. So from Android 14 the system demands
+     * an active projection before the service may start at all - and direct
+     * mode never has one, because the shim delivers the frames and
+     * MediaProjection is only the fallback for cores that render on the GPU.
+     *
+     * The result was a SecurityException inside onCreate and an instant crash
+     * on the press, on Android 14+ only. Both older handhelds skip the check
+     * entirely, which is exactly why this shipped: the default frame source
+     * has not needed a projection since it moved to the shim, so the declared
+     * type had been wrong for a long time without anything being able to say
+     * so.
+     *
+     * So it starts as `specialUse` and is upgraded to `mediaProjection` at the
+     * one moment a projection is really taken.
+     */
+    private fun enterForeground(projecting: Boolean) {
+        val notification = buildForegroundNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val type = if (projecting) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            }
+            startForeground(NOTIFICATION_ID, notification, type)
+        } else {
+            // Before 34 the type is neither validated nor, in the case of
+            // specialUse, even known - so say nothing and let the manifest
+            // stand, which is what these releases have always done.
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         isRunning = true
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildForegroundNotification())
+        enterForeground(projecting = false)
 
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
@@ -1139,6 +1177,11 @@ class OverlayService : Service(), SurfaceHolder.Callback {
                  * relaunch is the only moment RetroArch will read this.
                  */
                 configExecutor.execute { applyConfigOnStart(RetroArchConfigManager(this)) }
+                // Upgrade the foreground type BEFORE taking the projection:
+                // from Android 14 a service may only hold one while running as
+                // mediaProjection, and it starts as specialUse - see
+                // enterForeground.
+                enterForeground(projecting = true)
                 val mpManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 mediaProjection = mpManager.getMediaProjection(resultCode, data)
                 startCapturePipeline()

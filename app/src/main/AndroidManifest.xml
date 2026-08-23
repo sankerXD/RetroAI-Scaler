@@ -104,7 +104,19 @@
             android:name=".service.OverlayService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|specialUse">
+            <!--
+              BOTH types, because this service runs as both at different times:
+              specialUse for the overlay itself, which is what the direct frame
+              source needs, and mediaProjection only while a screen capture is
+              actually running. Declaring mediaProjection alone made Android 14+
+              refuse to start the service without a projection - see
+              OverlayService.enterForeground.
+            -->
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Draws the AI-enhanced picture over the emulator while a game is running." />
+        </service>
 
         <!--
           The shim's frame source. Foreground because it has to keep listening
