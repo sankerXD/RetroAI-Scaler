@@ -760,17 +760,21 @@ class MainActivity : AppCompatActivity() {
             // offers the core setup that comes next.
             maybeStageShimCore()
             syncLaunchFiles()
-            if (startAfterPermissionFlow) {
-                startAfterPermissionFlow = false
-                // Granting the last one is the resumption of the press that
-                // opened this flow, not a new decision to be asked about.
-                edgeGlow.play(EdgeGlowView.Mode.START)
-                requestStartPipeline()
-                btnToggleService.postDelayed({ updateServiceStateUi() }, 300L)
-                btnToggleService.postDelayed({ updateServiceStateUi() }, 900L)
-            } else {
-                Toast.makeText(this, R.string.perm_flow_ready, Toast.LENGTH_SHORT).show()
-            }
+            /*
+             * Granting the last permission does NOT start the engine, even
+             * when the walk was opened by pressing start.
+             *
+             * Permissions are only the first of two setup stages: the core
+             * still has to be installed in RetroArch, and someone who has just
+             * finished the permission walk has by definition not done that yet
+             * - so an engine that starts itself here starts against a RetroArch
+             * that cannot feed it. Worse, it starts something they did not ask
+             * for a second time; the press that opened this walk was answered
+             * by the walk. The setup guide the scan above raises is what should
+             * be in front of them now.
+             */
+            startAfterPermissionFlow = false
+            Toast.makeText(this, R.string.perm_flow_ready, Toast.LENGTH_SHORT).show()
             return
         }
         // Returning from Settings fires onResume while the previous dialog is

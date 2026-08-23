@@ -41,7 +41,25 @@ class ForegroundAppMonitor(private val context: Context) {
                     Process.myUid(),
                     context.packageName
                 )
-                mode == AppOpsManager.MODE_ALLOWED
+                /*
+                 * MODE_DEFAULT is not "denied" - it means nobody has set this
+                 * op either way, and the answer then comes from the permission
+                 * itself. That is how it reads when usage access was granted by
+                 * something other than the Settings toggle (adb pm grant, a
+                 * vendor setup flow, a restored backup).
+                 *
+                 * Folding it into "denied" reports a granted permission as
+                 * missing, which the permission walk turns into a prompt that
+                 * reappears on every launch and that toggling the switch cannot
+                 * satisfy, because the switch is already on.
+                 */
+                if (mode == AppOpsManager.MODE_DEFAULT) {
+                    context.checkCallingOrSelfPermission(
+                        android.Manifest.permission.PACKAGE_USAGE_STATS
+                    ) == PackageManager.PERMISSION_GRANTED
+                } else {
+                    mode == AppOpsManager.MODE_ALLOWED
+                }
             } catch (e: Exception) {
                 false
             }
