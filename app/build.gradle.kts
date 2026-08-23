@@ -128,12 +128,33 @@ android {
     // Generated rather than committed, so there is one source of truth and no
     // way for a stale copy to ship. shim/build.sh refuses to produce a binary
     // RetroArch would reject, so that gate applies to the packaged copy too.
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/shimAssets"))
+    // The asset source directory is wired to the task that produces it, below,
+    // rather than named here as a bare path - see buildShim.
 }
 
 val buildShim = tasks.register<Exec>("buildShim") {
     group = "build"
     description = "Builds the libretro shim and stages it as an APK asset."
+
+    // Declared inputs and outputs, so Gradle knows this task PRODUCES the
+    // directory the asset merge consumes.
+    //
+    // Without the outputs declaration the dependency still orders the tasks,
+    // but the merge reads a stale snapshot of a directory nothing claims to
+    // write - so the APK ships the PREVIOUS shim, and only the NEXT build
+    // picks up a change. Measured: after editing shim.c, the staged file was
+    // 109128 bytes while the APK built in the same invocation carried 102640,
+    // and a second build with no source change corrected it.
+    //
+    // That is the worst shape a build bug can take. Nothing fails, the APK is
+    // signed and installs, and the binary inside is one revision behind - so
+    // the shim is tested against a change it does not contain.
+    inputs.files(fileTree("${rootProject.projectDir}/shim") {
+        exclude("**/build/**")
+    }).withPropertyName("shimSources").withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(layout.buildDirectory.dir("generated/shimAssets"))
+        .withPropertyName("shimAssets")
+
     commandLine("bash", "${rootProject.projectDir}/shim/build.sh")
     doLast {
         val out = layout.buildDirectory.dir("generated/shimAssets/shim").get().asFile
@@ -146,8 +167,13 @@ val buildShim = tasks.register<Exec>("buildShim") {
     }
 }
 
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }
-    .configureEach { dependsOn(buildShim) }
+// Registering the TASK as the asset source, rather than the path it happens to
+// write to, is what carries the dependency to every consumer automatically -
+// the asset merge, but also lint's analysis and anything AGP adds later. The
+// previous form named the directory and hand-wired only the merge, which left
+// every other consumer reading a directory nothing claimed to produce; Gradle
+// reports exactly that once the task declares its outputs.
+android.sourceSets["main"].assets.srcDir(buildShim)
 
 dependencies {
     implementation("androidx.core:core-ktx:1.12.0")

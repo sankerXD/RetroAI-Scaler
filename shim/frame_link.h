@@ -68,6 +68,25 @@ void frame_link_set_hw_render(bool hardware_rendered);
  */
 void frame_link_set_core(const char *core_file);
 
+/*
+ * Tell the app RetroArch is about to draw a message of its own.
+ *
+ * In direct mode the app shows the CORE's frame, which is taken before
+ * RetroArch composites its OSD on top - so RetroArch's own notifications, the
+ * save-state confirmations and the fast-forward indicator, are behind the
+ * overlay and invisible. The app answers by standing the overlay down for a
+ * moment, which reveals RetroArch's real output with its real message, rather
+ * than reimplementing any of them.
+ *
+ * `name` is a short literal ("save", "load"). Events coalesce: two inside one
+ * send tick are still one thing to say.
+ */
+void frame_link_post_event(const char *name);
+
+/* Fast-forward runs for as long as the button is held, so it is a state rather
+ * than an event - the app keeps the overlay down for the whole of it. */
+void frame_link_set_fast_forward(bool on);
+
 /* Called from retro_run. `data` must be real pixels: the caller has already
  * rejected NULL and RETRO_HW_FRAME_BUFFER_VALID. */
 void frame_link_publish(const void *data, unsigned width, unsigned height,

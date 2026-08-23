@@ -83,6 +83,14 @@ class OverlayService : Service(), SurfaceHolder.Callback {
 
         private const val WATCHDOG_INTERVAL_MS = 500L
 
+        /**
+         * Separate from the watchdog, and much faster, because it governs how
+         * much of a RetroArch message gets seen. At the watchdog's 500ms a
+         * notification that shows for 1600ms could lose a third of itself
+         * before the overlay moved. Two volatile reads per tick.
+         */
+        private const val OSD_POLL_MS = 100L
+
         /** How often the foreground app is polled. */
         private const val FOREGROUND_POLL_MS = 400L
 
@@ -205,6 +213,9 @@ class OverlayService : Service(), SurfaceHolder.Callback {
 
     /** Last value of [foregroundIsKnown] the window was configured for. */
     private var lastForegroundKnown = false
+
+    /** What [setOverlayObscuring] was last told, so the OSD poll can skip. */
+    private var overlayCovering = false
 
     private var screenWidth = 0
     private var screenHeight = 0
@@ -384,13 +395,12 @@ class OverlayService : Service(), SurfaceHolder.Callback {
                     // through, and an invisible full-screen overlay that still
                     // swallows taps would make it unusable for anyone not on a
                     // handheld with physical buttons.
-                    if (shimMode) setOverlayObscuring(false)
                     isOverlayCleared = true
+                    if (shimMode) refreshOverlayCoverage()
                 } else if (idleMs <= stallMs) {
-                    if (isOverlayCleared && shimMode && isRenderingActive) {
-                        setOverlayObscuring(true)
-                    }
+                    val wasCleared = isOverlayCleared
                     isOverlayCleared = false
+                    if (wasCleared && shimMode) refreshOverlayCoverage()
                 }
             }
             mainHandler.postDelayed(this, WATCHDOG_INTERVAL_MS)
@@ -425,6 +435,7 @@ class OverlayService : Service(), SurfaceHolder.Callback {
         setupFullScreenOverlay()
         setupFloatingBall()
         mainHandler.postDelayed(watchdogRunnable, WATCHDOG_INTERVAL_MS)
+        mainHandler.postDelayed(osdRevealRunnable, OSD_POLL_MS)
         mainHandler.post(foregroundPollRunnable)
     }
 
@@ -1136,6 +1147,14 @@ class OverlayService : Service(), SurfaceHolder.Callback {
         return START_NOT_STICKY
     }
 
+    /** Drives [refreshOverlayCoverage]; see OSD_POLL_MS for why it is its own. */
+    private val osdRevealRunnable = object : Runnable {
+        override fun run() {
+            refreshOverlayCoverage()
+            mainHandler.postDelayed(this, OSD_POLL_MS)
+        }
+    }
+
     private fun setupFullScreenOverlay() {
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -1185,7 +1204,35 @@ class OverlayService : Service(), SurfaceHolder.Callback {
      * SurfaceView out destroys the surface, which tears down the renderer and
      * reloads the ESPCN weights on every single app switch.
      */
+    /**
+     * Stands the overlay down while RetroArch draws a message of its own.
+     *
+     * In direct mode the picture on screen is the CORE's frame, taken before
+     * RetroArch composites its OSD on top - so RetroArch's save-state
+     * confirmations and its fast-forward indicator are behind this overlay and
+     * cannot be seen. The quick menu escapes that only by accident: opening it
+     * pauses the core, frames stop, and the watchdog above clears the overlay.
+     * A hotkey that does not pause the core gets no such reprieve.
+     *
+     * Rather than reimplementing those messages - which would mean our wording,
+     * and no save-slot number, for something RetroArch already says perfectly
+     * well - the overlay simply gets out of the way for a moment and lets the
+     * real one through. The cost is that the picture is un-enhanced for about a
+     * second and a half, which for a save-state confirmation is a fair trade,
+     * and during fast-forward is arguably not a cost at all.
+     */
+    private fun refreshOverlayCoverage() {
+        if (!shimMode) return
+        val cover = isRenderingActive &&
+                !awaitingRaRestart &&
+                !isOverlayCleared &&
+                !ShimFrameService.wantsUncoveredScreen
+        if (cover == overlayCovering) return
+        setOverlayObscuring(cover)
+    }
+
     private fun setOverlayObscuring(obscuring: Boolean) {
+        overlayCovering = obscuring
         val params = overlayParams ?: return
         val view = surfaceView ?: return
         // FLAG_NOT_TOUCHABLE comes off while painting, and that is what buys
@@ -1751,6 +1798,7 @@ class OverlayService : Service(), SurfaceHolder.Callback {
         stopService(Intent(this, ShimFrameService::class.java))
 
         mainHandler.removeCallbacks(watchdogRunnable)
+        mainHandler.removeCallbacks(osdRevealRunnable)
         mainHandler.removeCallbacks(foregroundPollRunnable)
         mainHandler.removeCallbacks(autoDetectRunnable)
         mainHandler.removeCallbacks(surfaceSettleRunnable)

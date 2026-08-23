@@ -84,6 +84,27 @@ class ShimFrameService : Service() {
         val framesReceived = AtomicLong(0)
         val bytesReceived = AtomicLong(0)
 
+        /**
+         * How long the overlay stands down so one of RetroArch's own messages
+         * can be read. RetroArch shows notifications for around two seconds;
+         * this is deliberately a little shorter, because the tail of a fading
+         * message is not worth the un-enhanced picture behind it.
+         */
+        const val OSD_REVEAL_MS = 1600L
+
+        /**
+         * Deadline until which RetroArch's own output should be visible, on
+         * elapsedRealtime. See the "event" key in handleNotice.
+         */
+        @Volatile var revealUntilMs = 0L
+
+        /** Whether RetroArch is fast-forwarding right now. */
+        @Volatile var fastForwarding = false
+
+        /** True while RetroArch is drawing something the overlay should not sit on. */
+        val wantsUncoveredScreen: Boolean
+            get() = fastForwarding || SystemClock.elapsedRealtime() < revealUntilMs
+
         @Volatile var lastWidth = 0
         @Volatile var lastHeight = 0
         @Volatile var lastPitch = 0
@@ -286,6 +307,18 @@ class ShimFrameService : Service() {
             val value = line.substringAfter('=', "")
             when (key) {
                 "hw_render" -> hardwareRenderedCore = value == "1"
+                /*
+                 * RetroArch is about to draw a message of its own, which the
+                 * overlay would otherwise be sitting on top of. Recorded as a
+                 * deadline rather than a flag so the service that reads it
+                 * cannot leave the overlay down by missing an "over" event -
+                 * the worst a lost packet costs is one message not shown.
+                 */
+                "event" -> revealUntilMs =
+                    SystemClock.elapsedRealtime() + OSD_REVEAL_MS
+                // Held for as long as fast-forward runs, so this one IS a
+                // flag - there is no sensible duration to guess.
+                "ff" -> fastForwarding = value == "1"
                 "core" -> {
                     val name = value.takeIf { it.isNotEmpty() && it != "unknown" }
                     onCore(name)

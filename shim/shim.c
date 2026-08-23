@@ -110,6 +110,9 @@ static char             g_core_base[256];       /* "vbam_libretro_android.so"  *
 
 /* RetroArch's callbacks, kept so the wrappers can forward to them. */
 static retro_environment_t   g_env_cb;
+/* The core's declared frame rate, from retro_get_system_av_info. Read by the
+ * fast-forward detector next to retro_run. */
+static double                g_declared_fps;
 static retro_video_refresh_t g_video_cb;
 
 static unsigned long g_frames;
@@ -1045,6 +1048,9 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
          (double)info->geometry.aspect_ratio,
          info->timing.fps, info->timing.sample_rate);
 
+    /* The reference the fast-forward detector measures against. */
+    g_declared_fps = info->timing.fps;
+
     /* The one place with both the maximum geometry and no frame in flight.
      * Allocating here rather than on first frame keeps malloc out of
      * retro_run, where an unbounded pause is a dropped frame in the game. */
@@ -1061,9 +1067,51 @@ RETRO_API void retro_reset(void)
     if (ensure()) g_core.reset();
 }
 
+/*
+ * Fast-forward, read off retro_run's own cadence.
+ *
+ * RetroArch never tells the core it is fast-forwarding - it simply stops
+ * throttling and calls retro_run as fast as it can. So the rate IS the signal,
+ * and it is exact here in a way it is not in the app, where our own pipeline
+ * may already be dropping frames for reasons of its own.
+ *
+ * Measured against the core's declared fps rather than an assumed 60, or a
+ * 50Hz PAL core would read as permanently fast-forwarded. Hysteresis, because
+ * a threshold crossed by jitter would flap the overlay on and off.
+ */
+static uint64_t g_run_window_ns;
+static unsigned g_run_window_frames;
+
+static void note_run_cadence(void)
+{
+    struct timespec ts;
+    uint64_t now;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    now = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+
+    if (g_run_window_ns == 0 || g_declared_fps <= 0.0) {
+        g_run_window_ns = now;
+        g_run_window_frames = 0;
+        return;
+    }
+    g_run_window_frames++;
+
+    uint64_t elapsed = now - g_run_window_ns;
+    if (elapsed < 400000000ull) return;   /* ~0.4s, long enough to be steady */
+
+    double rate = (double)g_run_window_frames * 1e9 / (double)elapsed;
+    double ratio = rate / g_declared_fps;
+    if (ratio > 1.5)      frame_link_set_fast_forward(true);
+    else if (ratio < 1.2) frame_link_set_fast_forward(false);
+
+    g_run_window_ns = now;
+    g_run_window_frames = 0;
+}
+
 RETRO_API void retro_run(void)
 {
     if (ensure()) g_core.run();
+    note_run_cadence();
 }
 
 RETRO_API unsigned retro_get_region(void)
@@ -1089,6 +1137,35 @@ RETRO_API size_t retro_get_memory_size(unsigned id)
     return n;
 }
 
+/*
+ * Announce a save or load, but only when it is one the player asked for.
+ *
+ * retro_serialize is NOT only a save state. With rewind enabled RetroArch
+ * serializes EVERY frame, netplay does the same, and there is an autosave on
+ * exit - none of which RetroArch draws a message for, and all of which would
+ * otherwise stand the overlay down repeatedly or permanently.
+ *
+ * What separates them is rate: a player pressing a hotkey produces one call,
+ * then nothing for a long time. So a call is only reported when the previous
+ * one is far enough behind, which lets rewind's 60Hz stream through the first
+ * frame and then stay quiet - and the first frame of a rewind is a moment the
+ * overlay may as well stand down for anyway.
+ */
+static void note_state_event(const char *name)
+{
+    static uint64_t last_ns;
+    struct timespec ts;
+    uint64_t now;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    now = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    if (last_ns != 0 && now - last_ns < 900000000ull) {
+        last_ns = now;   /* keep sliding, so a continuous stream stays silent */
+        return;
+    }
+    last_ns = now;
+    frame_link_post_event(name);
+}
+
 RETRO_API size_t retro_serialize_size(void)
 {
     size_t n = ensure() ? g_core.serialize_size() : 0;
@@ -1109,6 +1186,7 @@ RETRO_API bool retro_serialize(void *data, size_t size)
         g_serialize_calls++;
         LOGI("serialize(size=%zu) -> %d", size, (int)ok);
     }
+    if (ok) note_state_event("save");
     return ok;
 }
 
@@ -1119,6 +1197,7 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
         g_unserialize_calls++;
         LOGI("unserialize(size=%zu) -> %d", size, (int)ok);
     }
+    if (ok) note_state_event("load");
     return ok;
 }
 

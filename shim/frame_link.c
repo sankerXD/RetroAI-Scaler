@@ -80,6 +80,18 @@ static bool          g_warned_oversize;
 static atomic_bool   g_hw_render;
 static atomic_bool   g_notice_sent;
 static char          g_core_file[128];
+
+/* Pending one-shot events, as a bitmask, and the fast-forward state.
+ *
+ * A bitmask rather than a queue on purpose: these are human-paced, and two
+ * saves inside one send tick are still one thing to tell the app. It also
+ * means the frame thread only ever does an atomic or, which is the only kind
+ * of work allowed on that path. */
+#define EVENT_SAVE 0x1u
+#define EVENT_LOAD 0x2u
+static atomic_uint   g_pending_events;
+static atomic_bool   g_fast_forward;
+static bool          g_fast_forward_sent;
 static uint64_t      g_notice_at_ns;
 
 /* ------------------------------------------------------------------ helpers */
@@ -234,6 +246,38 @@ static void *sender_main(void *unused)
             }
         }
 
+        /*
+         * Events go out ahead of the frame below, so the app can stand its
+         * overlay down before RetroArch draws the message this announces.
+         * Claimed with an exchange: whatever was pending is now ours to send,
+         * and anything posted during the send stays pending for the next tick.
+         */
+        unsigned events = atomic_exchange(&g_pending_events, 0u);
+        bool ff = atomic_load(&g_fast_forward);
+        if (events != 0u || ff != g_fast_forward_sent) {
+            char line[128];
+            int n = 0;
+            if (events & EVENT_SAVE)
+                n += snprintf(line + n, sizeof(line) - n, "event=save\n");
+            if (events & EVENT_LOAD)
+                n += snprintf(line + n, sizeof(line) - n, "event=load\n");
+            if (ff != g_fast_forward_sent)
+                n += snprintf(line + n, sizeof(line) - n, "ff=%d\n", ff ? 1 : 0);
+            struct wire_header e;
+            memset(&e, 0, sizeof(e));
+            e.magic         = NOTICE_MAGIC;
+            e.version       = WIRE_VERSION;
+            e.payload_bytes = (uint32_t)n;
+            e.timestamp_ns  = now_ns();
+            if (send_all(g_sock, &e, sizeof(e)) && send_all(g_sock, line, (size_t)n)) {
+                g_fast_forward_sent = ff;
+            } else {
+                /* Put the one-shots back rather than losing them to a socket
+                 * that will be reconnected in a moment. */
+                atomic_fetch_or(&g_pending_events, events);
+            }
+        }
+
         struct timespec deadline;
         clock_gettime(CLOCK_REALTIME, &deadline);
         deadline.tv_sec += 1;
@@ -344,6 +388,25 @@ void frame_link_set_hw_render(bool hardware_rendered)
      * semaphore is not created until the thread starts at retro_load_game.
      * Posting an uninitialised semaphore is undefined, and the flag above is
      * read on the next wakeup anyway. */
+    if (atomic_load(&g_running)) sem_post(&g_wake);
+}
+
+void frame_link_post_event(const char *name)
+{
+    unsigned bit = 0u;
+    if (!name) return;
+    if (strcmp(name, "save") == 0)      bit = EVENT_SAVE;
+    else if (strcmp(name, "load") == 0) bit = EVENT_LOAD;
+    else return;
+    atomic_fetch_or(&g_pending_events, bit);
+    /* Same guard as set_hw_render: this can be reached before the thread and
+     * its semaphore exist, and the flag is read on the next wakeup anyway. */
+    if (atomic_load(&g_running)) sem_post(&g_wake);
+}
+
+void frame_link_set_fast_forward(bool on)
+{
+    if (atomic_exchange(&g_fast_forward, on) == on) return;
     if (atomic_load(&g_running)) sem_post(&g_wake);
 }
 
