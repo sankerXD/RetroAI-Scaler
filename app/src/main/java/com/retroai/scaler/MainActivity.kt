@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.ScrollView
 import java.io.File
+import java.io.IOException
 import android.provider.Settings
 import android.widget.Button
 import android.widget.ImageView
@@ -49,6 +50,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        private const val SHIM_ASSET = "shim/vbam_shim_libretro_android.so"
 
     }
 
@@ -97,6 +99,19 @@ class MainActivity : AppCompatActivity() {
     /** Filled in by syncLaunchFiles, read by the status line. */
     @Volatile private var shimCoreCount = 0
     @Volatile private var shimConvertedCount = 0
+
+    /** Whether the last onResume already had storage access - see [onResume]. */
+    private var storageAccessSeen = false
+
+    /** Size of the staged shim, once this process has written it. */
+    @Volatile private var stagedShimSize = 0L
+
+    /**
+     * Serialises staging. The resume path and the setup button can both run it
+     * at once, and they share one .part file - interleave those two and the
+     * winner renames a copy the loser is still writing into.
+     */
+    private val shimStageLock = Any()
 
     /**
      * Whether any RetroArch override still carries our marker. Polled off the
@@ -177,6 +192,9 @@ class MainActivity : AppCompatActivity() {
         checkHardwareCapabilities()
         updatePermissionButtons()
         healLeftoverRetroArchConfig()
+        // Recorded before the first onResume, so the transition check there
+        // does not immediately repeat the scan this line starts.
+        storageAccessSeen = RetroArchConfigManager.hasAllFilesAccess()
         syncLaunchFiles()
     }
 
@@ -377,31 +395,108 @@ class MainActivity : AppCompatActivity() {
      * the same words they saw the first time.
      */
     private fun showSetupGuide(coreOnly: Boolean = false) {
-        val target = File(
+        // Staged BEFORE the dialog, not alongside it.
+        //
+        // These instructions name a path and tell someone to go and pick that
+        // file in another app. Kicking the copy off on a parallel thread and
+        // showing the words immediately meant the words could be false - and
+        // when the copy failed outright the only trace was one Log.w line,
+        // leaving a dialog pointing confidently at a file that was never
+        // written. That is exactly how this presented: "the core is not in the
+        // cores directory".
+        Thread {
+            val staged = stageShimCore()
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                val retroArch = getString(R.string.shim_guide_retroarch, shimCoreFile.absolutePath)
+                AlertDialog.Builder(this)
+                    .setTitle(
+                        if (coreOnly) R.string.shim_guide_core_title else R.string.shim_guide_title
+                    )
+                    .setMessage(
+                        when {
+                            !staged -> getString(R.string.shim_stage_failed, shimCoreFile.absolutePath)
+                            coreOnly -> retroArch
+                            else -> retroArch + "\n\n" + getString(R.string.shim_guide_launcher)
+                        }
+                    )
+                    .setPositiveButton(R.string.shim_guide_start) { _, _ ->
+                        if (staged) openRetroArch() else openAllFilesAccessSettings()
+                    }
+                    .setNegativeButton(R.string.btn_cancel, null)
+                    .show()
+            }
+        }.apply { name = "ShimStage"; isDaemon = true }.start()
+    }
+
+    /** Where the setup instructions say the core will be. */
+    private val shimCoreFile: File
+        get() = File(
             Environment.getExternalStorageDirectory(),
             "RetroAIScaler/cores/vbam_shim_libretro_android.so"
         )
-        // Written out where the instructions point, so they are true by the
-        // time anyone follows them.
-        Thread {
-            runCatching {
-                target.parentFile?.mkdirs()
-                assets.open("shim/vbam_shim_libretro_android.so").use { input ->
-                    target.outputStream().use { input.copyTo(it) }
-                }
-            }.onFailure { Log.w(TAG, "could not stage the shim core", it) }
-        }.apply { isDaemon = true }.start()
 
-        val retroArch = getString(R.string.shim_guide_retroarch, target.absolutePath)
-        AlertDialog.Builder(this)
-            .setTitle(if (coreOnly) R.string.shim_guide_core_title else R.string.shim_guide_title)
-            .setMessage(
-                if (coreOnly) retroArch
-                else retroArch + "\n\n" + getString(R.string.shim_guide_launcher)
-            )
-            .setPositiveButton(R.string.shim_guide_start) { _, _ -> openRetroArch() }
-            .setNegativeButton(R.string.btn_cancel, null)
-            .show()
+    /**
+     * Writes the shim out of the APK to where RetroArch's core installer can
+     * reach it. Returns whether the file is now there and complete.
+     *
+     * Call it from anywhere, as often as you like: it is a no-op once the
+     * staged copy matches the asset. It used to happen only as a side effect of
+     * raising the setup dialog, which is why a fresh install could sit there
+     * with an empty cores directory - see [maybeStageShimCore].
+     */
+    private fun stageShimCore(): Boolean = synchronized(shimStageLock) {
+        val target = shimCoreFile
+        // The size of a copy this method itself made, so the fast path costs
+        // one stat. Deliberately NOT AssetManager.openFd: that throws for a
+        // compressed asset, and whether a .so under assets/ is stored or
+        // deflated is an AGP packaging default, not something this code should
+        // depend on. It is stored today; if that ever flipped, keying the
+        // check off openFd would turn setup into "the core could not be
+        // written" forever, on every device.
+        val known = stagedShimSize
+        if (known > 0L && target.isFile && target.length() == known) return true
+        return runCatching {
+            target.parentFile?.mkdirs()
+            // Through a temporary file: RetroArch's installer is pointed at
+            // this path by name, and a half-written core is worse than a
+            // missing one - it installs and then fails to load.
+            val tmp = File(target.parentFile, "${target.name}.part")
+            val written = assets.open(SHIM_ASSET).use { input ->
+                tmp.outputStream().use { input.copyTo(it) }
+            }
+            if (tmp.length() != written) {
+                tmp.delete()
+                throw IOException("staged ${tmp.length()} bytes, wrote $written")
+            }
+            if (!(tmp.renameTo(target) || (target.delete() && tmp.renameTo(target)))) {
+                tmp.delete()
+                throw IOException("could not move the staged core into place")
+            }
+            stagedShimSize = written
+            Log.i(TAG, "staged the shim core ($written bytes) at ${target.absolutePath}")
+            true
+        }.getOrElse {
+            Log.w(TAG, "could not stage the shim core at ${target.absolutePath}", it)
+            false
+        }
+    }
+
+    /**
+     * Puts the core on disk as soon as the app is allowed to write it.
+     *
+     * Driven from onResume rather than from setup, because the permission that
+     * gates it is granted in Settings - the app is not even in the foreground
+     * at the moment it becomes possible. Cheap after the first success: it
+     * compares one file length.
+     */
+    private fun maybeStageShimCore() {
+        if (!RetroArchConfigManager.hasAllFilesAccess()) return
+        Thread { stageShimCore() }.apply { name = "ShimStage"; isDaemon = true }.start()
+    }
+
+    private fun openAllFilesAccessSettings() {
+        runCatching { startActivity(RetroArchConfigManager.allFilesAccessIntent(this)) }
     }
 
     /**
@@ -549,6 +644,20 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updatePermissionButtons()
+        maybeStageShimCore()
+        /*
+         * Rescan when storage access appears, not just in onCreate.
+         *
+         * On a fresh install nothing on external storage is readable yet, so
+         * the onCreate scan finds no launch files, takes its early exit, and
+         * never reaches the "nothing is set up" guide. Granting the permission
+         * happens in Settings - by the time it is granted this Activity has
+         * long since run onCreate, so without this the first run that could
+         * have set anything up is the one run that says nothing at all.
+         */
+        val storage = RetroArchConfigManager.hasAllFilesAccess()
+        if (storage && !storageAccessSeen) syncLaunchFiles()
+        storageAccessSeen = storage
         btnToggleService.removeCallbacks(stateRefreshRunnable)
         btnToggleService.post(stateRefreshRunnable)
     }

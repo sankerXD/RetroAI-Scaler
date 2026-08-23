@@ -1708,6 +1708,26 @@ if (result.ok && result.message.startsWith("已备份")) { ... }
 
 > **安全性靠构造，不靠小心**：目标名永远以 `_shim_libretro_android.so` 结尾，**真核心不可能叫这个名字**，所以覆盖真核心这件事没有发生的路径。§10 否决的"改名接管"是另一回事，别混。
 
+### 17.3b 释出核心：v1.2 报回来的"cores 目录里没有 .so"
+
+`.so` 一直都在 APK 里（`assets/shim/`，113,008 字节，v1.1 与 v1.2 **sha256 完全相同**，所以既不是打包漏了也不是 v1.2 的回归）。真正的问题是**什么时候把它写到 `/sdcard/RetroAIScaler/cores/`**——原来只有 `showSetupGuide()` 的副作用会写，而全新安装恰恰走不到那里：
+
+- `syncLaunchFiles()` 只在 `onCreate` 调一次；
+- 全新安装时还没给「所有文件访问」，`scan()` 读不到任何前端启动文件，`scan.files.isEmpty()` **提前 return**，走不到那句 `if (shimConvertedCount == 0) showSetupGuide()`；
+- 权限是在系统设置里给的，给完回来只走 `onResume`，而 `onResume` **不重扫**。
+
+于是"这一次终于可以完成设置的启动"，恰恰就是"什么都没说、什么都没写"的那一次。
+
+三处改动，各自独立成立：
+
+1. **释出与对话框解耦**。`stageShimCore()` 独立出来，`onResume` 里只要拿到存储权限就调（快路径只 stat 一次）。权限什么时候到位，文件就什么时候落地，不再依赖玩家先点开某个对话框。
+2. **权限 false→true 时补一次扫描**。`storageAccessSeen` 记住上一次 `onResume` 的状态，翻转时重跑 `syncLaunchFiles()`。
+3. **失败不再是一行 `Log.w`**。原来复制在并行线程上 fire-and-forget，对话框立刻显示——文案指着一个可能根本不存在的路径，报错只在 logcat 里。现在先写、写完再弹；失败就直说写不进去，正按钮改为跳去授权页。
+
+> **不要用 `AssetManager.openFd()` 取长度。** 它对**压缩**资源直接抛异常，而 `assets/` 下的 `.so` 是存储还是压缩取决于 AGP 的 `noCompress` 默认值（今天是 `Stored`，验过）。拿它当判据，哪天默认值一变，设置流程会在**所有设备上永久**变成"核心写不进去"。现在用 `copyTo` 的返回值自证。
+>
+> 写入走 `.part` 再 rename：RA 的安装器是**按路径名**去取这个文件的，半个核心比没有核心更糟——它装得上，然后加载失败。`onResume` 和设置按钮可能同时触发，共用一个 `.part`，所以 `stageShimCore()` 上锁。
+
 ### 17.4 IPC：loopback TCP，不是 Binder
 
 **设计书 §4.4 原本要走 Binder，那条路的地基不存在。** 它的第一步是从 native 拿 JavaVM，而 `JNI_GetCreatedJavaVMs` **到 API 31 才进 NDK**；安卓 11 上它在 ART APEX 里的 `libnativehelper.so`，应用的 linker namespace 打不开。
