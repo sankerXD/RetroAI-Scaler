@@ -59,6 +59,12 @@
     <string name="toast_no_apps">没有可选应用</string>
     <string name="toast_restart_to_apply">重启 AI 增强后生效</string>
     <string name="toast_grant_overlay_first">请先授予悬浮窗权限</string>
+    <string name="perm_flow_step">第 %1$d 步 / 共 %2$d 步</string>
+    <string name="perm_flow_go">去授权</string>
+    <string name="perm_flow_later">以后再说</string>
+    <string name="perm_flow_ready">权限齐了，可以开始了</string>
+    <string name="perm_flow_needed_to_start">这个权限没给，AI 增强引擎起不来。</string>
+    <string name="perm_flow_no_settings">打不开这个设置页，请手动到「设置 → 应用 → RetroAI-Scaler」里授予。</string>
     <string name="btn_cancel">取消</string>
     <string name="btn_confirm">确认</string>
 

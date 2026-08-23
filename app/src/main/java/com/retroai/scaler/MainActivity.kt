@@ -103,6 +103,17 @@ class MainActivity : AppCompatActivity() {
     /** Whether the last onResume already had storage access - see [onResume]. */
     private var storageAccessSeen = false
 
+    /** Set while the permission chaperone is walking through what is missing. */
+    private var permissionFlowActive = false
+
+    /** Whether that walk was started by the start button, and should end in one. */
+    private var startAfterPermissionFlow = false
+
+    private var permissionDialog: AlertDialog? = null
+
+    private val scanLock = Any()
+    private var scanInFlight = false
+
     /** Size of the staged shim, once this process has written it. */
     @Volatile private var stagedShimSize = 0L
 
@@ -196,6 +207,18 @@ class MainActivity : AppCompatActivity() {
         // does not immediately repeat the scan this line starts.
         storageAccessSeen = RetroArchConfigManager.hasAllFilesAccess()
         syncLaunchFiles()
+
+        // Ask on the first launch that still needs something, every launch,
+        // until there is nothing left to ask for. Someone who quit half way
+        // through resumes at the one they stopped at; someone who turned a
+        // permission back off in Settings is asked for that one again.
+        if (firstMissingPermission() != null) beginPermissionFlow(startWhenDone = false)
+    }
+
+    override fun onDestroy() {
+        permissionDialog?.dismiss()
+        permissionDialog = null
+        super.onDestroy()
     }
 
     /**
@@ -267,23 +290,13 @@ class MainActivity : AppCompatActivity() {
         btnGrantStorage = findViewById(R.id.btnGrantStorage)
 
         btnGrantStorage.setOnClickListener {
-            if (!RetroArchConfigManager.hasAllFilesAccess()) {
-                Toast.makeText(this, R.string.toast_open_all_files_switch, Toast.LENGTH_LONG).show()
-                startActivity(RetroArchConfigManager.allFilesAccessIntent(this))
-            } else {
-                Toast.makeText(this, R.string.toast_all_files_ready, Toast.LENGTH_SHORT).show()
-            }
+            grantFromCard(Perm.STORAGE, R.string.toast_all_files_ready)
         }
         tvTargetApp = findViewById(R.id.tvTargetApp)
         btnPickTargetApp = findViewById(R.id.btnPickTargetApp)
 
         btnGrantUsage.setOnClickListener {
-            if (!ForegroundAppMonitor.hasUsageAccess(this)) {
-                Toast.makeText(this, R.string.toast_find_in_list, Toast.LENGTH_LONG).show()
-                startActivity(ForegroundAppMonitor.usageAccessSettingsIntent())
-            } else {
-                Toast.makeText(this, R.string.toast_usage_ready, Toast.LENGTH_SHORT).show()
-            }
+            grantFromCard(Perm.USAGE, R.string.toast_usage_ready)
         }
 
         btnPickTargetApp.setOnClickListener { showTargetAppPicker() }
@@ -313,15 +326,7 @@ class MainActivity : AppCompatActivity() {
         btnPickConsole.setOnClickListener { showConsolePicker() }
 
         btnGrantOverlay.setOnClickListener {
-            if (!Settings.canDrawOverlays(this)) {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                startActivity(intent)
-            } else {
-                Toast.makeText(this, R.string.toast_overlay_ready, Toast.LENGTH_SHORT).show()
-            }
+            grantFromCard(Perm.OVERLAY, R.string.toast_overlay_ready)
         }
 
         btnToggleService.setOnClickListener {
@@ -334,6 +339,21 @@ class MainActivity : AppCompatActivity() {
                 edgeGlow.play(EdgeGlowView.Mode.STOP)
                 stopOverlayService()
             } else {
+                /*
+                 * Gated here, not only inside requestStartPipeline.
+                 *
+                 * Someone who has just installed the app can reach this button
+                 * without ever touching the permission card - it is the largest
+                 * thing on the screen and it says "start". Someone who turned a
+                 * permission back off afterwards reaches it with the card
+                 * already hidden, because the card hides itself once all three
+                 * were granted. Both land here, and both get walked through
+                 * whatever is actually missing before anything starts.
+                 */
+                if (firstMissingPermission() != null) {
+                    beginPermissionFlow(startWhenDone = true)
+                    return@setOnClickListener
+                }
                 edgeGlow.play(EdgeGlowView.Mode.START)
                 requestStartPipeline()
             }
@@ -645,6 +665,9 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         updatePermissionButtons()
         maybeStageShimCore()
+        // Each permission is granted in a Settings screen, so coming back here
+        // is how the flow finds out it worked.
+        advancePermissionFlow()
         /*
          * Rescan when storage access appears, not just in onCreate.
          *
@@ -665,6 +688,152 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         btnToggleService.removeCallbacks(stateRefreshRunnable)
+    }
+
+    /**
+     * The three permissions, in the order the first run asks for them.
+     *
+     * The order matters only in that it is FIXED. The flow always resumes at
+     * the first one still missing, so "carry on from where it stopped" is
+     * derived from what the system reports rather than from a stored step
+     * counter - which means closing the app half way through, and revoking one
+     * of them in Settings a week later, are the same code path. There is no
+     * progress state to get out of step with reality, because there is no
+     * progress state.
+     */
+    private enum class Perm { OVERLAY, USAGE, STORAGE }
+
+    private fun isGranted(p: Perm): Boolean = when (p) {
+        Perm.OVERLAY -> Settings.canDrawOverlays(this)
+        Perm.USAGE -> ForegroundAppMonitor.hasUsageAccess(this)
+        Perm.STORAGE -> RetroArchConfigManager.hasAllFilesAccess()
+    }
+
+    private fun firstMissingPermission(): Perm? = Perm.values().firstOrNull { !isGranted(it) }
+
+    private fun permissionIntent(p: Perm): Intent = when (p) {
+        Perm.OVERLAY -> Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:$packageName")
+        )
+        Perm.USAGE -> ForegroundAppMonitor.usageAccessSettingsIntent()
+        Perm.STORAGE -> RetroArchConfigManager.allFilesAccessIntent(this)
+    }
+
+    private fun permissionTitle(p: Perm): Int = when (p) {
+        Perm.OVERLAY -> R.string.permission_overlay_title
+        Perm.USAGE -> R.string.permission_usage_title
+        Perm.STORAGE -> R.string.permission_storage_title
+    }
+
+    private fun permissionDesc(p: Perm): Int = when (p) {
+        Perm.OVERLAY -> R.string.permission_overlay_desc
+        Perm.USAGE -> R.string.permission_usage_desc
+        Perm.STORAGE -> R.string.permission_storage_desc
+    }
+
+    /**
+     * Walks someone through the three permissions, one screen at a time.
+     *
+     * None of these is a runtime permission dialog - every one of them is a
+     * separate Settings activity, so the app loses the foreground for each and
+     * comes back through onResume. That is what drives the flow: each return
+     * re-asks "what is still missing" and either presents the next one or ends.
+     */
+    private fun beginPermissionFlow(startWhenDone: Boolean) {
+        startAfterPermissionFlow = startWhenDone
+        permissionFlowActive = true
+        advancePermissionFlow()
+    }
+
+    private fun advancePermissionFlow() {
+        if (!permissionFlowActive || isFinishing) return
+        val next = firstMissingPermission()
+        if (next == null) {
+            permissionFlowActive = false
+            permissionDialog?.dismiss()
+            permissionDialog = null
+            updatePermissionButtons()
+            // Now that external storage is readable, the scan can finally see
+            // the launch files - and this is the first moment it can. Without
+            // this, the run that completes the permissions is a run that never
+            // offers the core setup that comes next.
+            maybeStageShimCore()
+            syncLaunchFiles()
+            if (startAfterPermissionFlow) {
+                startAfterPermissionFlow = false
+                // Granting the last one is the resumption of the press that
+                // opened this flow, not a new decision to be asked about.
+                edgeGlow.play(EdgeGlowView.Mode.START)
+                requestStartPipeline()
+                btnToggleService.postDelayed({ updateServiceStateUi() }, 300L)
+                btnToggleService.postDelayed({ updateServiceStateUi() }, 900L)
+            } else {
+                Toast.makeText(this, R.string.perm_flow_ready, Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        // Returning from Settings fires onResume while the previous dialog is
+        // already gone (the positive button dismisses it), so this only guards
+        // against a second resume arriving before anything was pressed.
+        if (permissionDialog?.isShowing == true) return
+
+        val body = buildString {
+            if (startAfterPermissionFlow) {
+                append(getString(R.string.perm_flow_needed_to_start))
+                append("\n\n")
+            }
+            append(getString(permissionDesc(next)))
+            append("\n\n")
+            append(getString(R.string.perm_flow_step, next.ordinal + 1, Perm.values().size))
+        }
+        permissionDialog = AlertDialog.Builder(this)
+            .setTitle(permissionTitle(next))
+            .setMessage(body)
+            .setPositiveButton(R.string.perm_flow_go) { _, _ -> openPermissionSettings(next) }
+            // An explicit way out. It stops the chaperone for this session
+            // only: it returns on the next launch, and immediately if the
+            // start button is pressed.
+            .setNegativeButton(R.string.perm_flow_later) { _, _ -> abandonPermissionFlow() }
+            .setOnCancelListener { abandonPermissionFlow() }
+            .show()
+    }
+
+    /**
+     * A row of the permission card. Opens the one that was pressed rather than
+     * jumping to the first gap - the press said which - but joins the walk, so
+     * coming back carries on to whatever is still missing instead of returning
+     * to a card with two more buttons and nothing saying which is next.
+     */
+    private fun grantFromCard(p: Perm, alreadyGranted: Int) {
+        if (isGranted(p)) {
+            Toast.makeText(this, alreadyGranted, Toast.LENGTH_SHORT).show()
+            return
+        }
+        permissionFlowActive = true
+        startAfterPermissionFlow = false
+        openPermissionSettings(p)
+    }
+
+    private fun abandonPermissionFlow() {
+        permissionFlowActive = false
+        startAfterPermissionFlow = false
+    }
+
+    private fun openPermissionSettings(p: Perm) {
+        // The two list-style screens drop you in front of a long list with
+        // nothing indicating which row is ours.
+        when (p) {
+            Perm.OVERLAY -> null
+            Perm.USAGE -> R.string.toast_find_in_list
+            Perm.STORAGE -> R.string.toast_open_all_files_switch
+        }?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+
+        runCatching { startActivity(permissionIntent(p)) }.onFailure {
+            Log.w(TAG, "no settings activity for $p", it)
+            Toast.makeText(this, R.string.perm_flow_no_settings, Toast.LENGTH_LONG).show()
+            abandonPermissionFlow()
+        }
     }
 
     private fun updatePermissionButtons() {
@@ -1190,6 +1359,14 @@ class MainActivity : AppCompatActivity() {
      * for, once, by pressing a button - and gets told what to do next.
      */
     private fun syncLaunchFiles() {
+        // One at a time. Completing the permission walk and the storage
+        // false->true transition in onResume both ask for a scan, and on the
+        // resume that grants the last permission they both fire - two scans
+        // racing to raise the same setup dialog, stacked on top of each other.
+        synchronized(scanLock) {
+            if (scanInFlight) return
+            scanInFlight = true
+        }
         Thread {
             try {
                 val manager = PegasusConfigManager()
@@ -1217,10 +1394,19 @@ class MainActivity : AppCompatActivity() {
                     // Nothing set up means nothing works yet, and a button
                     // someone has to notice is a worse way to say so than
                     // simply saying it.
-                    if (shimConvertedCount == 0) showSetupGuide()
+                    // Not while the permission walk is still going: that
+                    // dialog would land on top of this one, and the core
+                    // cannot be installed before storage access exists
+                    // anyway. The walk re-runs this scan when it finishes.
+                    if (shimConvertedCount == 0 && !permissionFlowActive) showSetupGuide()
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "syncing the launch files failed", e)
+            } finally {
+                // In a finally, not at the end of the body: the "no launch
+                // files" case returns early, and that is the exact case a
+                // fresh install takes every time.
+                synchronized(scanLock) { scanInFlight = false }
             }
         }.apply { name = "LaunchSync"; isDaemon = true }.start()
     }

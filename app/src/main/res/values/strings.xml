@@ -76,6 +76,12 @@
     <string name="toast_no_apps">No apps to choose from</string>
     <string name="toast_restart_to_apply">Restart AI enhancement to apply</string>
     <string name="toast_grant_overlay_first">Grant the overlay permission first</string>
+    <string name="perm_flow_step">Step %1$d of %2$d</string>
+    <string name="perm_flow_go">Grant</string>
+    <string name="perm_flow_later">Later</string>
+    <string name="perm_flow_ready">All set — every permission is granted</string>
+    <string name="perm_flow_needed_to_start">The AI engine cannot start until this is granted.</string>
+    <string name="perm_flow_no_settings">Could not open that settings page. Grant it by hand under Settings → Apps → RetroAI-Scaler.</string>
     <string name="btn_cancel">Cancel</string>
     <string name="btn_confirm">Confirm</string>
 
