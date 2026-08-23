@@ -1240,13 +1240,44 @@ class OverlayService : Service(), SurfaceHolder.Callback {
         // the overlay silently invisible while the whole pipeline reports
         // healthy.
         params.alpha = wanted
+
+        /*
+         * Parked off-screen while not painting, rather than merely made faint.
+         *
+         * Opacity is not a lever we can trust. The platform documents the
+         * obscuring limit as 0.8; §10.4 records this overlay still blocking at
+         * 0.8 on the Air Mini, which is why it went to 0.5 - and the Pocket
+         * Micro drops touches at 0.5 too, with the InputDispatcher naming our
+         * UID outright:
+         *
+         *     Untrusted touch due to occlusion by /10147
+         *     Dropping untrusted touch event due to /10147
+         *
+         * Both settings that govern it read as null on that device, so the
+         * threshold is the ROM's business and not discoverable from here.
+         * Every value above zero is a guess against an unknown limit.
+         *
+         * A window whose frame does not contain the touch point is never
+         * considered at all, whatever its opacity, so moving it out of the way
+         * settles the question instead of bidding against it.
+         *
+         * Moved, specifically - not resized, hidden, or removed. The size stays
+         * identical, so the SurfaceView never sees a size change and the
+         * renderer is not reconfigured; the window stays visible, which is what
+         * keeps its child layer composited (§10.4: alpha 0 detaches it for
+         * good, and the renderer then draws happily into a surface that no
+         * longer reaches the screen); and it stays attached, so the EGL context
+         * and the ESPCN weights survive every app switch.
+         */
+        params.y = if (obscuring) 0 else -2 * screenHeight
+
         if (view.isAttachedToWindow) {
             try {
                 windowManager?.updateViewLayout(view, params)
                 val notTouchable =
                     params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0
                 Log.i(TAG, "Overlay alpha -> $wanted notTouchable=$notTouchable " +
-                        "(obscuring=$obscuring)")
+                        "y=${params.y} (obscuring=$obscuring, certain=$certain)")
             } catch (e: Exception) {
                 Log.w(TAG, "overlay alpha update failed", e)
             }

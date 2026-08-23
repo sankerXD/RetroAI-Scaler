@@ -664,7 +664,27 @@ Android 12+ 的不可信触摸规则：**跨 UID** 的窗口不透明度超限�
 >
 > 症状极难归因：实体摇杆正常、通知栏能拉、多任务能唤出（这些都在我们之上处理），**只有触摸死了**，而且死在别的 App 里，跟这个软件看不出关系。测试机上 RetroArch 还没被识别出来，正好落在这个不确定分支里。
 >
-> 现在摘 `FLAG_NOT_TOUCHABLE` 需要 `foregroundIsKnown` 为真，**而不只是"正在绘制"**。不确定时保留该 flag，并把 alpha 压到 0.8（越过 0.8 系统会替你把触摸拦掉，两条路都是死）。规则：**任何从别的 App 手里拿走东西的行为，都不能只看 `isRenderingActive`。**
+> 现在摘 `FLAG_NOT_TOUCHABLE` 需要 `foregroundIsKnown` 为真，**而不只是"正在绘制"**。规则：**任何从别的 App 手里拿走东西的行为，都不能只看 `isRenderingActive`。**
+
+> **不透明度这条路是死的，别再调数值了。**（2026-08-23，Pocket Micro，实测）
+>
+> 修完上面那条，触摸**照样卡**。日志把话说死了：
+>
+> ```
+> W InputDispatcher: Untrusted touch due to occlusion by /10147
+> W InputDispatcher: Dropping untrusted touch event due to /10147
+> ```
+>
+> 10147 就是我们。而当时窗口已经是 `alpha=0.5 notTouchable=true`——**平台文档写的上限是 0.8，这台机器在 0.5 上就拦**。`maximum_obscuring_opacity_for_touch` 和 `block_untrusted_touches_mode` 两个 global setting 读出来**都是 null**，也就是说阈值是 ROM 自己的事，站在 APP 这一侧**查不到也猜不着**。Air Mini 当年 0.8 拦、0.5 过，Pocket Micro 0.5 也拦——**任何大于 0 的 alpha 都是在跟一个未知阈值对赌。**
+>
+> 改成**不画的时候把窗口挪到屏幕外**（`params.y = -2 * screenHeight`）。窗口 frame 不包含触点，系统连这道检查都不会跑，阈值是多少都无所谓。
+>
+> **是"挪"，不是缩、不是隐藏、不是移除**，三者各有各的坑：
+> - 尺寸不变 → SurfaceView 收不到尺寸变化，渲染器不重配。实测 `surfaceChanged settled at 960x640 (no rebuild)`。
+> - 窗口仍然 visible → 子图层继续合成（`Surface: shown=true`），绕开本节开头那个 alpha=0 永久断连的坑。
+> - 窗口仍然 attach → EGL context 和 ESPCN 权重不会每次切 App 重来一遍。
+>
+> 实测结果：`frame=[0,-1280][960,-640]`，桌面连点无 `Untrusted touch`（之前每点必有）；切回 RetroArch 窗口回到 `y=0 alpha=1.0`。
 
 ### 10.5 旋转
 
