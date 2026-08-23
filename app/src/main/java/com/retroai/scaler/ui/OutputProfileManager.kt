@@ -194,7 +194,20 @@ enum class UpscaleEngine(@StringRes val labelRes: Int, val assetVariant: String?
      */
     val hd2dStrength: Float get() = if (this == HD2D) 0.75f else 0.0f
     val dofStrength: Float get() = if (this == HD2D) 0.50f else 0.0f
-    val bloomStrength: Float get() = if (this == HD2D) 0.25f else 0.0f
+    /*
+     * 0.15, down from 0.25, because the bloom got a lot brighter without this
+     * number moving.
+     *
+     * The old kernel was a ring with no centre tap: its energy landed 4 to 12
+     * texels away from whatever was bright and none of it landed ON it, so
+     * most of the term was scattered into bands rather than showing as glow.
+     * Replacing it with a real Gaussian put that energy where it belongs, and
+     * the same 0.25 that used to read as a faint smear now reads as haze.
+     *
+     * So this is a recalibration, not a taste change - the strength never
+     * described what was on screen, and now it does.
+     */
+    val bloomStrength: Float get() = if (this == HD2D) 0.15f else 0.0f
 
     /** Anything past the ESPCN family takes full RGB in. */
     val modelInChannels: Int get() = if (this == ESPCN_FAST || this == ESPCN_HQ ||
