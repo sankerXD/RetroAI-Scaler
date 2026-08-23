@@ -539,6 +539,24 @@ private:
     GLuint runGhostPass(GLuint externalTexId, int frameWidth, int frameHeight);
     bool ghostActive() const { return panelGhost_ > 0.001f && maskType_ >= 4; }
 
+    // ---- Highlight bleed ----
+    //
+    // Run as its own pair of passes at NATIVE resolution, not inline in the
+    // composite. A kernel wide enough to be a blur rather than a row of copies
+    // needs its taps about a texel apart, which is unaffordable per output
+    // pixel and free per source pixel - the source is a fiftieth of the area,
+    // and the bloom has no detail finer than it anyway. BLOOM_FRAG_SRC carries
+    // the measurement that forced this.
+    GLuint bloomProgram_{0};
+    GLuint bloomTex_[2]{0, 0};
+    int bloomW_{0};
+    int bloomH_{0};
+    bool ensureBloomTextures();
+    /** Thresholds and blurs; returns the texture to sample, or 0. */
+    GLuint runBloomPass(GLuint externalTexId, GLuint ghostTex,
+                        int frameWidth, int frameHeight);
+    bool bloomActive() const { return hd2dEnabled_ && isAiEnabled_ && bloomStrength_ > 0.001f; }
+
     // ---- NCNN ESPCN Y-channel path ----
     //
     // Inference costs ~20ms on this class of SoC, far past the 16.6ms frame
@@ -697,8 +715,8 @@ private:
         GLint dofBand{-1};
         GLint dofRadius{-1};
         GLint bloomStrength{-1};
-        GLint bloomThreshold{-1};
-        GLint bloomRadius{-1};
+        GLint bloomTex{-1};
+        GLint useBloom{-1};
         GLint aiEnabled{-1};
         GLint scanline{-1};
         GLint lcdGrid{-1};
@@ -732,6 +750,18 @@ private:
         GLint fall{-1};
         GLint reset{-1};
     } gUni_;
+
+    struct {
+        GLint externalTex{-1};
+        GLint srcTex{-1};
+        GLint captureSize{-1};
+        GLint sourceRect{-1};
+        GLint nativeRes{-1};
+        GLint dir{-1};
+        GLint sigma{-1};
+        GLint threshold{-1};
+        GLint fromTexture{-1};
+    } bUni_;
 
     EspcnInference espcnEngine_{};
     PerformanceStats stats_{};

@@ -77,6 +77,8 @@ uniform vec2 uPanelLightDir; // direction the light arrives FROM, in output uv
 uniform float uPanelGlare;   // how bright the room the panel is reflecting is
 uniform sampler2D uGhostTex; // native-res frame with the panel's lag applied
 uniform int uUseGhost;
+uniform sampler2D uBloomTex; // native-res, already thresholded and blurred
+uniform int uUseBloom;
 uniform int uShowGuide;
 uniform sampler2D uYHiTex;   // ESPCN reconstructed luminance
 uniform sampler2D uBaseTex;  // native-res RGB matching uYHiTex
@@ -427,25 +429,11 @@ vec3 sourceBokeh(vec2 uv, float radius) {
  * cheaper per fragment.
  */
 vec3 bloomSample(vec2 uv) {
-    vec2 o = uBloomRadius / uNativeRes;
-    vec2 i = o * 0.45;
-    const float k = 0.70710678;
-    float th = uBloomThreshold * uBloomThreshold;
-    vec3 sum = vec3(0.0);
-    vec3 t;
-    t = sampleSource(uv + vec2( i.x, 0.0));        sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2(-i.x, 0.0));        sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2(0.0,  i.y));        sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2(0.0, -i.y));        sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2( o.x, 0.0));        sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2(-o.x, 0.0));        sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2(0.0,  o.y));        sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2(0.0, -o.y));        sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2( o.x * k,  o.y * k)); sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2(-o.x * k,  o.y * k)); sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2( o.x * k, -o.y * k)); sum += max(t * t - th, 0.0);
-    t = sampleSource(uv + vec2(-o.x * k, -o.y * k)); sum += max(t * t - th, 0.0);
-    return sum / 12.0;
+    // One fetch. The kernel already ran, at native resolution, in the two
+    // BLOOM_FRAG_SRC passes - see the comment there for why it cannot be done
+    // here. Zero when the prepass did not run, which is what uUseBloom says.
+    if (uUseBloom == 0) return vec3(0.0);
+    return texture(uBloomTex, uv).rgb;
 }
 
 vec3 applyShading(vec2 uv, vec3 colour, vec2 texelSize) {
@@ -1070,6 +1058,96 @@ void main() {
 // darker. What that produces is a dark trail lagging behind a moving object
 // and almost none in front of it - which is exactly what the hardware looks
 // like, and what a symmetric blend never reproduces no matter how it is tuned.
+/**
+ * One half of a separable Gaussian, run at NATIVE resolution.
+ *
+ * Replaces a twelve-tap ring that was sampled inline in the composite pass.
+ * Twelve point samples of a high-contrast source are not a blur, they are
+ * twelve displaced COPIES of it, and on a title screen - bright text on black -
+ * every one of them is legible. Measured on KAGE (SNES, 248x224 at 4x): the
+ * menu text spans y=864..891, and the faint bands around it peaked at 837, 849,
+ * 860, 905 and 917, which is exactly where copies at the kernel's three radii
+ * land (10, 7.07 and 4.5 native texels, times 4 screen pixels per texel). Six
+ * predicted positions, six measured peaks.
+ *
+ * No affordable tap count fixes that in the composite pass. Glyph strokes are
+ * one or two texels inside a ten-texel radius, so the taps have to be about a
+ * texel apart before a copy stops being recognisable - a few hundred of them,
+ * per output pixel, at screen resolution.
+ *
+ * At native resolution it is nothing: 248x224 is a fiftieth of the output, so a
+ * real 21-tap kernel twice over costs less than the ring it replaces. That is
+ * the whole trick here - the bloom never needed to be computed per output
+ * pixel, because it has no detail finer than the source.
+ *
+ * THRESHOLDED IN LINEAR LIGHT, on the horizontal pass only. The excess over the
+ * threshold is taken once, before any averaging; taking it after would clip the
+ * blurred result instead of the source and lose the bleed entirely.
+ */
+// Bloom's reach and threshold.
+//
+// Named constants rather than literals at the call site because there is no
+// longer a single call site: the prepass consumes them and the composite does
+// not. tools/check_shading_parity.py reads them from here, so the offline
+// pipeline in the model repository still cannot drift from what ships.
+//
+// Only genuinely bright things bleed - set the threshold low and the whole
+// picture glows, which reads as fog rather than as light. The radius is wide
+// because bloom is the lowest-frequency thing in the pass: 10 native texels is
+// 60 output pixels across at 6x.
+static constexpr float kBloomThreshold = 0.72f;
+static constexpr float kBloomRadius = 10.0f;
+
+static const char* BLOOM_FRAG_SRC = R"glsl(#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision highp float;
+
+out vec4 fragColor;
+
+uniform samplerExternalOES uExternalTex;
+uniform sampler2D uSrcTex;
+uniform vec2 uCaptureSize;
+uniform vec4 uSourceRect;
+uniform vec2 uNativeRes;
+uniform vec2 uDir;         // (1,0) then (0,1), in texels
+uniform float uSigma;
+uniform float uThreshold;  // < 0 on the second pass: already taken
+uniform int uFromTexture;  // 1 = uSrcTex (ghost output, or the first pass)
+
+vec3 tap(vec2 texel) {
+    vec2 uv = (gl_FragCoord.xy + texel) / uNativeRes;
+    uv = clamp(uv, vec2(0.0), vec2(1.0));
+    vec3 c;
+    if (uFromTexture != 0) {
+        c = texture(uSrcTex, uv).rgb;
+    } else {
+        vec2 pos = clamp(uv * uSourceRect.zw, vec2(0.5), uSourceRect.zw - vec2(0.5));
+        c = texture(uExternalTex, (uSourceRect.xy + pos) / uCaptureSize).rgb;
+    }
+    // Gamma 2.0, matching what the composite pass decodes with - x*x against a
+    // pow(2.2) is under a percent on a term this diffuse, and it is the same
+    // approximation the ring used.
+    if (uThreshold >= 0.0) return max(c * c - uThreshold * uThreshold, vec3(0.0));
+    return c;
+}
+
+void main() {
+    // Half-width at three sigma. Beyond that the weights are under 1/255 and
+    // cannot change an 8-bit result, so the taps would cost without adding.
+    int r = int(min(ceil(uSigma * 3.0), 16.0));
+    float wsum = 1.0;
+    vec3 sum = tap(vec2(0.0));
+    for (int i = 1; i <= 16; ++i) {
+        if (i > r) break;
+        float fi = float(i);
+        float w = exp(-0.5 * (fi * fi) / (uSigma * uSigma));
+        sum += w * (tap(uDir * fi) + tap(uDir * -fi));
+        wsum += 2.0 * w;
+    }
+    fragColor = vec4(sum / wsum, 1.0);
+}
+)glsl";
+
 static const char* GHOST_FRAG_SRC = R"glsl(#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
 precision highp float;
@@ -1293,8 +1371,8 @@ void GlRenderer::initGLResources() {
         uni_.dofBand     = glGetUniformLocation(oesPassProgram_, "uDofBand");
         uni_.dofRadius   = glGetUniformLocation(oesPassProgram_, "uDofRadius");
         uni_.bloomStrength = glGetUniformLocation(oesPassProgram_, "uBloomStrength");
-        uni_.bloomThreshold = glGetUniformLocation(oesPassProgram_, "uBloomThreshold");
-        uni_.bloomRadius = glGetUniformLocation(oesPassProgram_, "uBloomRadius");
+        uni_.bloomTex = glGetUniformLocation(oesPassProgram_, "uBloomTex");
+        uni_.useBloom = glGetUniformLocation(oesPassProgram_, "uUseBloom");
         uni_.aiEnabled   = glGetUniformLocation(oesPassProgram_, "uAiEnabled");
         uni_.scanline    = glGetUniformLocation(oesPassProgram_, "uScanlineIntensity");
         uni_.lcdGrid     = glGetUniformLocation(oesPassProgram_, "uMaskStrength");
@@ -1322,6 +1400,18 @@ void GlRenderer::initGLResources() {
     }
 
     ghostProgram_ = createProgram(VERTEX_SHADER_SRC, GHOST_FRAG_SRC);
+    bloomProgram_ = createProgram(VERTEX_SHADER_SRC, BLOOM_FRAG_SRC);
+    if (bloomProgram_ != 0) {
+        bUni_.externalTex = glGetUniformLocation(bloomProgram_, "uExternalTex");
+        bUni_.srcTex = glGetUniformLocation(bloomProgram_, "uSrcTex");
+        bUni_.captureSize = glGetUniformLocation(bloomProgram_, "uCaptureSize");
+        bUni_.sourceRect = glGetUniformLocation(bloomProgram_, "uSourceRect");
+        bUni_.nativeRes = glGetUniformLocation(bloomProgram_, "uNativeRes");
+        bUni_.dir = glGetUniformLocation(bloomProgram_, "uDir");
+        bUni_.sigma = glGetUniformLocation(bloomProgram_, "uSigma");
+        bUni_.threshold = glGetUniformLocation(bloomProgram_, "uThreshold");
+        bUni_.fromTexture = glGetUniformLocation(bloomProgram_, "uFromTexture");
+    }
     if (ghostProgram_ == 0) {
         // The panel still draws, just without its lag - which is the right
         // degradation: the grid and the reflection are the look, the trails are
@@ -1754,6 +1844,100 @@ void GlRenderer::resetAiTimings() {
     stats_.aiCalRuns = 0;
     stats_.aiGpuMs = 0.0f;
     stats_.aiCpuMs = 0.0f;
+}
+
+bool GlRenderer::ensureBloomTextures() {
+    const int w = consoleNativeWidth_;
+    const int h = consoleNativeHeight_;
+    if (w <= 0 || h <= 0) return false;
+    if (bloomTex_[0] != 0 && bloomW_ == w && bloomH_ == h) return true;
+
+    if (bloomTex_[0] != 0) glDeleteTextures(2, bloomTex_);
+    bloomW_ = w;
+    bloomH_ = h;
+
+    glGenTextures(2, bloomTex_);
+    for (GLuint tex : bloomTex_) {
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        // LINEAR here, unlike the lag buffers. This one IS magnified - the
+        // composite reads it at output resolution - and it holds a term with
+        // nothing in it finer than the kernel, so interpolating is exactly
+        // right. NEAREST would reintroduce the source's pixel grid into a glow
+        // that has no business carrying one.
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+    ALOGI("Bloom buffers: %dx%d", w, h);
+    return true;
+}
+
+/**
+ * Threshold and blur, horizontally then vertically, at native resolution.
+ *
+ * Returns the texture the composite should sample, or 0 - in which case the
+ * composite adds no bloom at all rather than falling back to something that
+ * looks like the defect this replaced.
+ */
+GLuint GlRenderer::runBloomPass(GLuint externalTexId, GLuint ghostTex,
+                                int frameWidth, int frameHeight) {
+    if (bloomProgram_ == 0 || aiFbo_ == 0) return 0;
+    if (!ensureBloomTextures()) return 0;
+
+    const int w = bloomW_;
+    const int h = bloomH_;
+    // Sigma from the same radius the ring used, so the reach is unchanged and
+    // the constant the parity check pins still describes the result. A
+    // Gaussian's visible extent is about two sigma, and the ring's nominal
+    // radius WAS its visible extent.
+    const float sigma = std::max(0.5f, kBloomRadius * 0.5f);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, aiFbo_);
+    glViewport(0, 0, w, h);
+    glUseProgram(bloomProgram_);
+    glUniform2f(bUni_.captureSize, (float)frameWidth, (float)frameHeight);
+    glUniform4f(bUni_.sourceRect, (float)sourceRect_.x, (float)sourceRect_.y,
+                (float)sourceRect_.w, (float)sourceRect_.h);
+    glUniform2f(bUni_.nativeRes, (float)w, (float)h);
+    glUniform1f(bUni_.sigma, sigma);
+
+    // Pass one: horizontal, taking the threshold. Reads the lag buffer when the
+    // panel is lagging, so the glow trails with the picture instead of running
+    // ahead of it.
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, bloomTex_[0], 0);
+    glUniform2f(bUni_.dir, 1.0f, 0.0f);
+    glUniform1f(bUni_.threshold, kBloomThreshold);
+    glUniform1i(bUni_.fromTexture, ghostTex != 0 ? 1 : 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_EXTERNAL_OES, externalTexId);
+    glUniform1i(bUni_.externalTex, 0);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, ghostTex);
+    glUniform1i(bUni_.srcTex, 1);
+    glBindVertexArray(quadVao_);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    // Pass two: vertical, over the result. The threshold is NOT taken again -
+    // it was applied to the source, and applying it to an average would clip
+    // the bleed away rather than produce it.
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, bloomTex_[1], 0);
+    glUniform2f(bUni_.dir, 0.0f, 1.0f);
+    glUniform1f(bUni_.threshold, -1.0f);
+    glUniform1i(bUni_.fromTexture, 1);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, bloomTex_[0]);
+    glUniform1i(bUni_.srcTex, 1);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glBindVertexArray(0);
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return bloomTex_[1];
 }
 
 bool GlRenderer::ensureGhostTextures() {
@@ -2751,6 +2935,12 @@ bool GlRenderer::renderFrame(GLuint externalTexId, int frameWidth, int frameHeig
         : 0;
     if (ghostTex == 0) ghostValid_ = false;
 
+    // Before the network and before the composite, for the same reason the lag
+    // is: everything downstream should see one consistent version of the frame.
+    GLuint bloomTex = bloomActive()
+        ? runBloomPass(externalTexId, ghostTex, frameWidth, frameHeight)
+        : 0;
+
     // NCNN ESPCN luminance reconstruction; falls back to the GPU shader
     // upscaler whenever the model is missing or inference fails.
     // Whether the network runs is independent of which upscaler draws the
@@ -2883,12 +3073,10 @@ bool GlRenderer::renderFrame(GLuint externalTexId, int frameWidth, int frameHeig
     // band reads as a lens rather than as a slightly soft picture.
     glUniform1f(uni_.dofRadius, 6.0f);
     glUniform1f(uni_.bloomStrength, isAiEnabled_ ? bloomStrength_ : 0.0f);
-    // Only genuinely bright things bleed. Set this low and the whole picture
-    // glows, which reads as fog rather than as light.
-    glUniform1f(uni_.bloomThreshold, 0.72f);
-    // Wider than the focus band's, because bloom is the lowest-frequency thing
-    // here - at 10 native texels it is 60 output pixels across.
-    glUniform1f(uni_.bloomRadius, 10.0f);
+    // The threshold and the reach moved to kBloomThreshold / kBloomRadius: the
+    // composite no longer computes the bleed, it samples the texture the
+    // prepass wrote, so pushing them here would be pushing them at a program
+    // that has nothing to read them with.
     glUniform1i(uni_.aiEnabled, isAiEnabled_ ? 1 : 0);
     glUniform1f(uni_.scanline, scanlineIntensity_);
     glUniform1f(uni_.lcdGrid, lcdGridIntensity_);
@@ -2904,6 +3092,7 @@ bool GlRenderer::renderFrame(GLuint externalTexId, int frameWidth, int frameHeig
     glUniform2f(uni_.panelLightDir, -0.7071f, -0.7071f);
     glUniform1f(uni_.panelGlare, panelGlare_);
     glUniform1i(uni_.useGhost, ghostTex != 0 ? 1 : 0);
+    glUniform1i(uni_.useBloom, bloomTex != 0 ? 1 : 0);
     glUniform1i(uni_.showGuide, showSourceGuide_ ? 1 : 0);
 
     glUniform1i(uni_.useNeuralY, useNeuralY ? 1 : 0);
@@ -2942,6 +3131,10 @@ bool GlRenderer::renderFrame(GLuint externalTexId, int frameWidth, int frameHeig
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D, ghostTex);
     glUniform1i(uni_.ghostTex, 6);
+
+    glActiveTexture(GL_TEXTURE7);
+    glBindTexture(GL_TEXTURE_2D, bloomTex);
+    glUniform1i(uni_.bloomTex, 7);
     glActiveTexture(GL_TEXTURE0);
 
     glBindVertexArray(quadVao_);
@@ -3003,6 +3196,13 @@ void GlRenderer::release() {
         if (ghostProgram_ != 0) {
             glDeleteProgram(ghostProgram_);
             ghostProgram_ = 0;
+        }
+        if (bloomTex_[0] != 0) {
+            glDeleteTextures(2, bloomTex_);
+            bloomTex_[0] = 0;
+            bloomTex_[1] = 0;
+            bloomW_ = 0;
+            bloomH_ = 0;
         }
         if (ghostTex_[0] != 0) {
             glDeleteTextures(2, ghostTex_);

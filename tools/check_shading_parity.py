@@ -123,6 +123,14 @@ def shader_constants():
         m = re.search(r"glUniform1f\(uni_\." + member + r",\s*([0-9.]+)f\)", text)
         if m:
             found[uni] = float(m.group(1))
+            continue
+        # Not every constant is pushed at a call site any more. The bloom's
+        # threshold and radius are consumed by the prepass that computes the
+        # bleed, not by the composite that samples the result, so they live as
+        # named constants instead - "kBloomRadius" for "uBloomRadius".
+        m = re.search(r"constexpr float k" + uni[1:] + r"\s*=\s*([0-9.]+)f", text)
+        if m:
+            found[uni] = float(m.group(1))
     return found
 
 
@@ -191,7 +199,15 @@ def main() -> int:
     bad = []
     for uni, name in sorted(CONSTANTS.items()):
         if uni not in shader:
-            print(f"skip  {uni:<16} not found in gl_renderer.cpp")
+            # NOT a skip. A constant this table names but the parser cannot
+            # find means the renderer moved and the check silently stopped
+            # covering it - which is the exact moment it stops being worth
+            # anything. Measured: replacing the bloom ring with a prepass took
+            # two constants out of glUniform1f calls, and this printed "skip"
+            # twice and exited 0, reporting that everything agreed.
+            print(f"FAIL  {uni:<16} not found in gl_renderer.cpp - the parser "
+                  f"is out of date, not the constant")
+            bad.append(uni)
             continue
         theirs = getattr(hd2d, name, None)
         if theirs is None:
@@ -204,7 +220,9 @@ def main() -> int:
             bad.append(uni)
     if bad:
         print(f"\nFAILED: {len(bad)} constant(s) differ between the shader and "
-              f"hd2d.py. The shader ships, so it wins - fix hd2d.py.")
+              f"hd2d.py, or could not be read out of the shader at all. The "
+              f"shader ships, so it wins - fix hd2d.py, or teach "
+              f"shader_constants() where the value moved to.")
         return 1
     print(f"\n{len(CONSTANTS)} shading constants agree")
     return 0
