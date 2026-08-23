@@ -52,6 +52,9 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "MainActivity"
         private const val SHIM_ASSET = "shim/vbam_shim_libretro_android.so"
 
+        /** Which app version last wrote the staged core - see stageShimCore. */
+        private const val KEY_STAGED_VERSION = "staged_shim_version"
+
     }
 
     private lateinit var tvStatusText: TextView
@@ -474,6 +477,33 @@ class MainActivity : AppCompatActivity() {
         // depend on. It is stored today; if that ever flipped, keying the
         // check off openFd would turn setup into "the core could not be
         // written" forever, on every device.
+        /*
+         * An APK update MUST overwrite the staged copy.
+         *
+         * The core the player installs into RetroArch is this file, so a
+         * staged copy left over from the previous version means they install
+         * the previous shim - and every fix in the new one is silently absent,
+         * on a build that reports itself as up to date. Nothing about that
+         * looks like a failure from either side.
+         *
+         * Today the size cache lives in a field that resets with the process,
+         * so the first stage after any launch rewrites the file whatever it
+         * held. That is the correct behaviour arrived at by accident: persist
+         * this cache as an "optimisation" - the obvious next change, since it
+         * saves a 109KB copy per launch - and a same-sized shim from a new APK
+         * would be skipped. The version check states the requirement so it
+         * survives that edit, rather than relying on where the field happens
+         * to live.
+         */
+        val version = packageManager.getPackageInfo(packageName, 0).longVersionCode
+        val prefs = getSharedPreferences("ui_state", MODE_PRIVATE)
+        val stagedFor = prefs.getLong(KEY_STAGED_VERSION, -1L)
+        if (stagedFor != version) {
+            Log.i(TAG, "app version changed ($stagedFor -> $version); re-staging the core")
+            stagedShimSize = 0L
+            prefs.edit().putLong(KEY_STAGED_VERSION, version).apply()
+        }
+
         val known = stagedShimSize
         if (known > 0L && target.isFile && target.length() == known) return true
         return runCatching {
