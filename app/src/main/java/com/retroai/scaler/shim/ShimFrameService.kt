@@ -104,6 +104,14 @@ class ShimFrameService : Service() {
         const val OSD_REVEAL_MS = 3400L
 
         /**
+         * Whether [SaveStateWatcher] got going. When it did, the shim's own
+         * serialize event is ignored - see the `event` branch in handleNotice.
+         */
+        @Volatile
+        var watchingStateFiles = false
+            private set
+
+        /**
          * Deadline until which RetroArch's own output should be visible, on
          * elapsedRealtime. See the "event" key in handleNotice.
          */
@@ -183,6 +191,7 @@ class ShimFrameService : Service() {
     private var server: ServerSocket? = null
     private var thread: Thread? = null
     private var token: String = ""
+    private var stateWatcher: SaveStateWatcher? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -202,6 +211,12 @@ class ShimFrameService : Service() {
         stopping = false
         isRunning = true
 
+        stateWatcher = SaveStateWatcher { name ->
+            say("state file touched: $name")
+            revealUntilMs = SystemClock.elapsedRealtime() + OSD_REVEAL_MS
+        }
+        watchingStateFiles = stateWatcher?.start() == true
+
         say("link service starting, api=${Build.VERSION.SDK_INT}")
         thread = Thread({ serve() }, "ShimLink-accept").apply {
             isDaemon = false
@@ -215,6 +230,9 @@ class ShimFrameService : Service() {
         stopping = true
         isRunning = false
         liveConnections.set(0)
+        stateWatcher?.stop()
+        stateWatcher = null
+        watchingStateFiles = false
         // Close the socket rather than interrupt: accept() ignores interrupts.
         try {
             server?.close()
@@ -325,8 +343,25 @@ class ShimFrameService : Service() {
                  * cannot leave the overlay down by missing an "over" event -
                  * the worst a lost packet costs is one message not shown.
                  */
-                "event" -> revealUntilMs =
-                    SystemClock.elapsedRealtime() + OSD_REVEAL_MS
+                /*
+                 * Only when the state files are not being watched.
+                 *
+                 * This event is `retro_serialize`, which RetroArch also calls
+                 * for rewind - twenty times a second at the default
+                 * granularity - so with rewind on it says nothing about what
+                 * the player did. Worse than nothing, in fact: the calls that
+                 * survive the shim's rate limit are the first after RetroArch
+                 * pauses, so the one that arrives lands ~50ms after it regains
+                 * focus and stands the overlay down for no reason.
+                 *
+                 * The file watcher has no such ambiguity, so it wins wherever
+                 * it could start. This stays as the fallback for a savestate
+                 * directory we could not find, where a wrong reveal now and
+                 * then beats no reveal at all.
+                 */
+                "event" -> if (!watchingStateFiles) {
+                    revealUntilMs = SystemClock.elapsedRealtime() + OSD_REVEAL_MS
+                }
                 // Held for as long as fast-forward runs, so this one IS a
                 // flag - there is no sensible duration to guess.
                 "ff" -> fastForwarding = value == "1"
