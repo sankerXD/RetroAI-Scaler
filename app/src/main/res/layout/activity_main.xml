@@ -285,6 +285,27 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
+
+                <!--
+                    Amber, and permanent.
+
+                    Pegasus caches its parsed library. Step 2 rewrites the
+                    launch entries, but a frontend still holding the old scan
+                    goes on launching the real core, so nothing is enhanced -
+                    and every other part of setup reports success while that
+                    happens, which makes it read as "the app does not work".
+                    Nothing here can invalidate that cache from outside the
+                    frontend, so the only remedy is to say so where the setup
+                    that causes it is.
+                -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/shim_reload_hint"
+                    android:textColor="@color/accent_orange"
+                    android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
 
