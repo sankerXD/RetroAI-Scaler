@@ -19,8 +19,8 @@ android {
         // already at 2 from an icon change. It deliberately does NOT track
         // versionName - resetting it to 1 for the 1.0 release would be a
         // downgrade to anything already installed.
-        versionCode = 3
-        versionName = "1.1"
+        versionCode = 4
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
@@ -198,8 +198,24 @@ val checkScrollEstimator = tasks.register<Exec>("checkScrollEstimator") {
     commandLine("python3", "${rootProject.projectDir}/tools/check_scroll_estimator.py")
 }
 
+// The reflective LCD panel breaks the rule its neighbours in the same shader
+// obey - it is deliberately not energy conserving - so "does it look about
+// right" cannot tell a modelled dimming from an accidental one. Both faults it
+// checks for were present in the first working version and neither was visible:
+// a 4.5% channel cast from multiplying two correlated functions of x, and a
+// lag accumulator that froze several levels short of its target at the slow
+// end of the slider. Section 3 records the identical class of fault in the CRT
+// masks going unnoticed for months.
+val checkLcdPanel = tasks.register<Exec>("checkLcdPanel") {
+    group = "verification"
+    description = "Checks the LCD panel's grid energy, palette and lag."
+    commandLine("python3", "${rootProject.projectDir}/tools/check_lcd_panel.py")
+}
+
 tasks.matching { it.name.startsWith("compile") && it.name.endsWith("Kotlin") }
-    .configureEach { dependsOn(checkShaders, checkShadingParity, checkScrollEstimator) }
+    .configureEach {
+        dependsOn(checkShaders, checkShadingParity, checkScrollEstimator, checkLcdPanel)
+    }
 
 // Lint runs on DEBUG assembly, not just on release.
 //

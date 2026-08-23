@@ -509,6 +509,19 @@ Java_com_retroai_scaler_jni_NativeBridge_nativeSetMaskType(
 }
 
 JNIEXPORT void JNICALL
+Java_com_retroai_scaler_jni_NativeBridge_nativeSetPanel(
+    JNIEnv* /* env */,
+    jobject /* this */,
+    jfloat glare,
+    jfloat ghost
+) {
+    std::lock_guard<std::mutex> lock(gPipelineMutex);
+    if (gRenderer) {
+        gRenderer->setPanel(glare, ghost);
+    }
+}
+
+JNIEXPORT void JNICALL
 Java_com_retroai_scaler_jni_NativeBridge_nativeSetPixelEdge(
     JNIEnv* /* env */,
     jobject /* this */,

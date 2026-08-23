@@ -7,11 +7,17 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.transition.AutoTransition
+import android.transition.TransitionManager
 import android.util.DisplayMetrics
 import android.view.View
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import android.widget.ScrollView
 import java.io.File
 import android.provider.Settings
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
 import android.util.Log
 import android.widget.Toast
@@ -19,6 +25,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.retroai.scaler.detector.ForegroundAppMonitor
 import com.retroai.scaler.detector.HardwareCoreNotice
 import com.retroai.scaler.detector.PegasusConfigManager
@@ -32,6 +41,9 @@ import com.retroai.scaler.ui.LocaleHelper
 import com.retroai.scaler.ui.ProfilePreference
 import com.retroai.scaler.service.OverlayService
 import com.retroai.scaler.shim.ShimFrameService
+import com.retroai.scaler.ui.EdgeGlowView
+import com.retroai.scaler.ui.StatusPulseView
+import com.retroai.scaler.update.UpdateChecker
 
 class MainActivity : AppCompatActivity() {
 
@@ -51,7 +63,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvOutputPlan: TextView
     private lateinit var btnPickConsole: Button
     private lateinit var btnPickTargetApp: Button
-    private lateinit var btnPickLanguage: Button
+
+    // Settings card
+    private lateinit var rowLanguage: View
+    private lateinit var tvLanguageValue: TextView
+    private lateinit var rowUpdate: View
+    private lateinit var tvUpdateStatus: TextView
+    private lateinit var tvUpdateAction: TextView
+
+    private lateinit var edgeGlow: EdgeGlowView
+
+    // Hero
+    private lateinit var statusPulse: StatusPulseView
+    private lateinit var tvStatusHint: TextView
+    private lateinit var tvVersionPill: TextView
+
+    /** Guards against a second check while one is in flight. */
+    private var updateCheckRunning = false
 
     // Shim frame link (gate 3). Developer tooling until gate 4 makes it the
     // ordinary frame source.
@@ -107,8 +135,42 @@ class MainActivity : AppCompatActivity() {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
     }
 
+    /**
+     * Hides the status bar on this screen.
+     *
+     * The strip of notification icons sat above a page whose whole design is
+     * one panel filling the display, and it belonged to neither - a row of
+     * other apps' business across the top of this one.
+     *
+     * What this CANNOT do is block the notification shade. Only a privileged
+     * app can, and no combination of window flags has ever been a substitute:
+     * TRANSIENT_BARS is the strongest an ordinary app gets, and it means a
+     * swipe from the top edge brings the bar back for a few seconds rather
+     * than opening the shade outright. Saying otherwise here would be
+     * promising something the platform does not sell.
+     *
+     * Re-applied on every focus gain because the system restores the bars
+     * whenever anything takes focus away - a dialog, the shade itself, a
+     * permission prompt - and without this the strip comes back for good the
+     * first time the player grants anything.
+     */
+    private fun hideStatusBar() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.statusBars())
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideStatusBar()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hideStatusBar()
         setContentView(R.layout.activity_main)
 
         initViews()
@@ -208,8 +270,23 @@ class MainActivity : AppCompatActivity() {
 
         btnPickTargetApp.setOnClickListener { showTargetAppPicker() }
 
-        btnPickLanguage = findViewById(R.id.btnPickLanguage)
-        btnPickLanguage.setOnClickListener { showLanguagePicker() }
+        rowLanguage = findViewById(R.id.rowLanguage)
+        tvLanguageValue = findViewById(R.id.tvLanguageValue)
+        rowLanguage.setOnClickListener { showLanguagePicker() }
+
+        rowUpdate = findViewById(R.id.rowUpdate)
+        tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
+        tvUpdateAction = findViewById(R.id.tvUpdateAction)
+        tvUpdateStatus.text =
+            getString(R.string.settings_version_installed, UpdateChecker.installedVersion(this))
+        rowUpdate.setOnClickListener { checkForUpdate() }
+
+        edgeGlow = findViewById(R.id.edgeGlow)
+        statusPulse = findViewById(R.id.statusPulse)
+        tvStatusHint = findViewById(R.id.tvStatusHint)
+        tvVersionPill = findViewById(R.id.tvVersionPill)
+        tvVersionPill.text =
+            getString(R.string.version_pill, UpdateChecker.installedVersion(this))
         updateLanguageLabel()
 
         tvConsole = findViewById(R.id.tvConsole)
@@ -230,11 +307,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnToggleService.setOnClickListener {
+            // Played on the press, not on the service's state change. Both
+            // paths take a moment - a bind and a pipeline bring-up one way, a
+            // teardown the other - and feedback that waits for them to finish
+            // is feedback for something the player has already stopped
+            // wondering about.
             if (isServiceRunning) {
+                edgeGlow.play(EdgeGlowView.Mode.STOP)
                 stopOverlayService()
             } else {
+                edgeGlow.play(EdgeGlowView.Mode.START)
                 requestStartPipeline()
             }
+            // The state poll runs once a second, which is fine for a service
+            // that stopped itself somewhere else but far too slow right after a
+            // press: the band would finish while the label still said the
+            // opposite. Two nudges land inside the animation.
+            btnToggleService.postDelayed({ updateServiceStateUi() }, 300L)
+            btnToggleService.postDelayed({ updateServiceStateUi() }, 900L)
         }
 
         // Hidden by default: direct mode reads the resolution out of the
@@ -260,6 +350,12 @@ class MainActivity : AppCompatActivity() {
         tvSpecialMode = findViewById(R.id.tvSpecialMode)
         btnShimCapture = findViewById(R.id.btnShimCapture)
         btnShimCapture.setOnClickListener { requestStartCapturePipeline() }
+
+        // After the first layout, so the cards have their final visibility -
+        // most of them hide themselves once setup is done, and animating a
+        // card that is about to become GONE leaves a gap that slides.
+        wireCardFolding()
+        findViewById<ScrollView>(R.id.scrollContent).post { animateContentIn() }
     }
 
     /** The service can stop itself while this Activity stays resumed (floating
@@ -492,8 +588,105 @@ class MainActivity : AppCompatActivity() {
      * service writes RetroArch's config the moment enhancement starts, and it
      * needs to know which core to configure before any menu has been opened.
      */
+    /**
+     * Fades and lifts the cards in, once, on the first layout.
+     *
+     * Once, and only on first layout: the state refresh runs on a one-second
+     * timer, and an entrance animation hung off it would leave the screen
+     * breathing at the reader forever. It also has to be driven from the
+     * scroll content's own children rather than a list of ids, or the next
+     * card added to the layout silently misses it.
+     */
+    private fun animateContentIn() {
+        val column = findViewById<ScrollView>(R.id.scrollContent)
+            .getChildAt(0) as? ViewGroup ?: return
+        for (i in 0 until column.childCount) {
+            val card = column.getChildAt(i)
+            if (card.visibility != View.VISIBLE) continue
+            card.alpha = 0f
+            card.translationY = 24f
+            card.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(60L * i)
+                .setDuration(320L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
+    }
+
     private fun updateLanguageLabel() {
-        btnPickLanguage.text = LocaleHelper.labelOf(this, LocaleHelper.stored(this))
+        tvLanguageValue.text = LocaleHelper.labelOf(this, LocaleHelper.stored(this))
+    }
+
+    /**
+     * Asks GitHub for the latest release and offers the browser if it is newer.
+     *
+     * No automatic download and no install: this app is not privileged to
+     * install packages, and asking for that permission so a settings row can
+     * save one tap would be a poor trade. The browser is where an APK download
+     * belongs, where the player can see what they are getting.
+     */
+    private fun checkForUpdate() {
+        if (updateCheckRunning) return
+        updateCheckRunning = true
+        tvUpdateStatus.text = getString(R.string.settings_checking)
+        tvUpdateAction.text = getString(R.string.settings_checking)
+        UpdateChecker.check(this) { result ->
+            // The check runs on its own thread; everything below touches views.
+            runOnUiThread {
+                updateCheckRunning = false
+                tvUpdateAction.text = getString(R.string.settings_check_now)
+                when (result) {
+                    is UpdateChecker.Result.Available -> {
+                        tvUpdateStatus.text =
+                            getString(R.string.settings_update_found, result.version)
+                        tvUpdateStatus.setTextColor(
+                            ContextCompat.getColor(this, R.color.accent_green)
+                        )
+                        showUpdateDialog(result)
+                    }
+                    is UpdateChecker.Result.UpToDate -> {
+                        tvUpdateStatus.text =
+                            getString(R.string.settings_up_to_date, result.version)
+                        tvUpdateStatus.setTextColor(
+                            ContextCompat.getColor(this, R.color.text_label)
+                        )
+                    }
+                    is UpdateChecker.Result.Failed -> {
+                        tvUpdateStatus.text =
+                            getString(R.string.settings_update_failed, result.reason)
+                        tvUpdateStatus.setTextColor(
+                            ContextCompat.getColor(this, R.color.accent_orange)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showUpdateDialog(found: UpdateChecker.Result.Available) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_update_title)
+            .setMessage(
+                getString(
+                    R.string.dialog_update_message,
+                    UpdateChecker.installedVersion(this),
+                    found.version
+                )
+            )
+            .setPositiveButton(R.string.dialog_update_open) { _, _ ->
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(found.url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // A handheld with no browser installed is unusual but not
+                // impossible, and an uncaught ActivityNotFoundException here
+                // would take the whole screen down over a settings row.
+                runCatching { startActivity(intent) }.onFailure {
+                    Toast.makeText(this, UpdateChecker.releasesUrl(), Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show()
     }
 
     /**
@@ -640,14 +833,90 @@ class MainActivity : AppCompatActivity() {
         if (isServiceRunning) {
             tvStatusText.text = getString(R.string.status_service_running)
             tvStatusText.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
+            tvStatusHint.setText(R.string.status_hint_running)
+            tvStatusHint.setTextColor(ContextCompat.getColor(this, R.color.accent_green_dim))
             btnToggleService.text = getString(R.string.btn_stop_service)
-            btnToggleService.setBackgroundResource(R.drawable.bg_card)
+            btnToggleService.setBackgroundResource(R.drawable.bg_btn_secondary)
+            btnToggleService.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            // A cyan glow under a card-coloured button reads as the button
+            // still being the accent one, which is the state it is not in.
+            tintButtonShadow(R.color.text_secondary)
         } else {
             tvStatusText.text = getString(R.string.status_service_stopped)
             tvStatusText.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            tvStatusHint.setText(R.string.status_hint_stopped)
+            tvStatusHint.setTextColor(ContextCompat.getColor(this, R.color.text_label))
             btnToggleService.text = getString(R.string.btn_start_service)
             btnToggleService.setBackgroundResource(R.drawable.bg_btn_primary)
+            btnToggleService.setTextColor(android.graphics.Color.BLACK)
+            tintButtonShadow(R.color.primary)
         }
+        statusPulse.active = isServiceRunning
+    }
+
+    /**
+     * One collapsible card: the row you tap, its chevron, and what it hides.
+     *
+     * [key] is what the open/shut state is stored under. It is remembered on
+     * purpose - collapsing a card is a statement about what you want to see on
+     * this screen from now on, and one that reset every time the Activity came
+     * back would be a control that undoes itself.
+     */
+    private data class CardFold(
+        val headerId: Int,
+        val chevronId: Int,
+        val bodyId: Int,
+        val key: String
+    )
+
+    private val cardFolds = listOf(
+        CardFold(R.id.headerSetup, R.id.chevronSetup, R.id.bodySetup, "setup"),
+        CardFold(R.id.headerSpecial, R.id.chevronSpecial, R.id.bodySpecial, "special"),
+        CardFold(R.id.headerConsole, R.id.chevronConsole, R.id.bodyConsole, "console"),
+        CardFold(R.id.headerPermissions, R.id.chevronPermissions,
+                 R.id.bodyPermissions, "permissions"),
+        CardFold(R.id.headerSettings, R.id.chevronSettings, R.id.bodySettings, "settings")
+    )
+
+    private fun wireCardFolding() {
+        val prefs = getSharedPreferences("ui_state", MODE_PRIVATE)
+        val scroll = findViewById<ScrollView>(R.id.scrollContent)
+        for (fold in cardFolds) {
+            val header = findViewById<View>(fold.headerId)
+            val body = findViewById<View>(fold.bodyId)
+            val chevron = findViewById<ImageView>(fold.chevronId)
+
+            val open = prefs.getBoolean("card_" + fold.key, true)
+            body.visibility = if (open) View.VISIBLE else View.GONE
+            chevron.rotation = if (open) 0f else -90f
+
+            header.setOnClickListener {
+                val show = body.visibility != View.VISIBLE
+                // The scene root is the whole scroll column, not the card: the
+                // cards below an opening one move, and a transition scoped to
+                // the card would slide its contents in while everything under
+                // it jumped.
+                (scroll.getChildAt(0) as? ViewGroup)?.let { column ->
+                    TransitionManager.beginDelayedTransition(
+                        column,
+                        AutoTransition().apply {
+                            duration = 190L
+                            interpolator = DecelerateInterpolator()
+                        }
+                    )
+                }
+                body.visibility = if (show) View.VISIBLE else View.GONE
+                chevron.animate().rotation(if (show) 0f else -90f)
+                    .setDuration(190L).setInterpolator(DecelerateInterpolator()).start()
+                prefs.edit().putBoolean("card_" + fold.key, show).apply()
+            }
+        }
+    }
+
+    private fun tintButtonShadow(colourRes: Int) {
+        val colour = ContextCompat.getColor(this, colourRes)
+        btnToggleService.outlineSpotShadowColor = colour
+        btnToggleService.outlineAmbientShadowColor = colour
     }
 
     private fun checkHardwareCapabilities() {
@@ -658,7 +927,11 @@ class MainActivity : AppCompatActivity() {
         // The second line used to describe thread affinity and the inference
         // backend. True, and of no use to anyone holding the device: what a
         // player needs on this screen is the order to do things in.
-        tvDeviceInfo.text = "SoC: ${android.os.Build.HARDWARE} | CPU Cores: $cores | ABI: $abi"
+        // Trimmed to what a player can act on. The full ABI list was three
+        // entries wide and the only one that matters is the first: this app
+        // ships arm64 only.
+        val primaryAbi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: abi
+        tvDeviceInfo.text = "${android.os.Build.HARDWARE}  ·  $cores cores  ·  $primaryAbi"
     }
 
     /**

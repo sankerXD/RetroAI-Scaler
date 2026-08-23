@@ -24,4 +24,59 @@
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textSize">12sp</item>
     </style>
+
+    <!-- The tappable header of a collapsed chip group.
+         Replaces a horizontally scrolling row of chips. Six engines and six
+         factors do not fit the overlay's width, so half of every group used to
+         live off the right edge behind a scroll gesture nothing announced -
+         including, after this round, the two new panels. Collapsed, a group is
+         one line that states what is selected; open, it wraps and shows
+         everything at once with nothing off screen. -->
+    <style name="MenuExpanderRow">
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:background">@drawable/bg_menu_expander</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">6dp</item>
+    </style>
+
+    <style name="MenuExpanderTitle">
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+
+    <!-- The current selection, at the end of the row. This is the whole reason
+         a collapsed group is usable: it has to answer "what is on" without
+         being opened. -->
+    <style name="MenuExpanderValue">
+        <item name="android:textColor">@color/primary</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:gravity">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">8dp</item>
+    </style>
+
+    <!-- The tappable title row of a collapsible card: icon, label, chevron. -->
+    <style name="CardHeaderRow">
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">30dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:background">@drawable/bg_settings_row</item>
+    </style>
 </resources>

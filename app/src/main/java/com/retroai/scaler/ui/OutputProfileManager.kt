@@ -212,12 +212,26 @@ enum class UpscaleEngine(@StringRes val labelRes: Int, val assetVariant: String?
  * rebuilds. Independent of how large the picture ends up on screen - that is
  * decided by the largest integer multiple that fits the free space.
  */
-/** CRT mask geometry, indexed by screen pixel like the real thing. */
+/**
+ * Which piece of glass sits in front of the picture.
+ *
+ * The first three are CRT shadow masks: an energy-conserving multiplier over a
+ * picture drawn by a beam. The last two are reflective LCD panels, which are a
+ * different model of a different object - no beam, no energy conservation, a
+ * black level set by whatever the room reflects. They share this selector for
+ * the only reason that matters to a player: you can only be looking through one
+ * of them at a time.
+ */
 enum class MaskType(val id: Int, @StringRes val labelRes: Int) {
     NONE(0, R.string.mask_none),
     APERTURE(1, R.string.mask_aperture),
     SHADOW(2, R.string.mask_shadow),
-    SLOT(3, R.string.mask_slot);
+    SLOT(3, R.string.mask_slot),
+    LCD_DMG(4, R.string.mask_lcd_dmg),
+    LCD_GBC(5, R.string.mask_lcd_gbc);
+
+    /** True for the reflective panels, which carry their own extra controls. */
+    val isPanel: Boolean get() = id >= 4
 
     fun label(context: Context): String = context.getString(labelRes)
 }
@@ -257,8 +271,32 @@ data class RenderProfile(
     /** AI reconstruction factor. 1x means no network, shader sharpening only. */
     var aiScale: AiScale = AiScale.X3,
     var scanlineIntensity: Float = 0.0f, // 0.0 ~ 1.0
-    var lcdGridIntensity: Float = 0.0f,  // mask strength
+    /**
+     * Strength of whichever grid the selected glass has: the phosphor triad of
+     * a CRT mask, or the cell matrix of an LCD panel. One value because only
+     * one of them is ever drawn.
+     */
+    var lcdGridIntensity: Float = 0.0f,
     var maskType: MaskType = MaskType.NONE,
+
+    /**
+     * How bright the room the reflective panel is sitting in appears to be.
+     *
+     * Drives the ambient floor, the black lift, the flattening of the tone
+     * curve and the highlight on the front glass - one slider because on a real
+     * panel they are one thing. Turn it down and you get a Game Boy in a dim
+     * room: deep, hard-to-read shadows. Turn it up and you get one in sunlight:
+     * bright, washed out, with the window reflected in it.
+     */
+    var panelGlare: Float = 0.35f,
+
+    /**
+     * How slow the liquid crystal is, 0 = instant.
+     *
+     * The trail behind a moving sprite. Ignored unless a panel is selected -
+     * a CRT has no crystal to be slow.
+     */
+    var panelGhost: Float = 0.0f,
 
     // Capture source window (where RetroArch draws its raw native picture)
     var sourceCorner: SourceCorner = SourceCorner.BOTTOM_RIGHT,
@@ -599,6 +637,8 @@ object ProfilePreference {
             maskType = runCatching {
                 MaskType.valueOf(p.getString(key(console, "maskType"), "NONE")!!)
             }.getOrDefault(MaskType.NONE),
+            panelGlare = p.getFloat(key(console, "panelGlare"), 0.35f),
+            panelGhost = p.getFloat(key(console, "panelGhost"), 0.0f),
             sourceCorner = runCatching {
                 SourceCorner.valueOf(p.getString(key(console, "corner"), "BOTTOM_RIGHT")!!)
             }.getOrDefault(SourceCorner.BOTTOM_RIGHT),
@@ -638,6 +678,8 @@ object ProfilePreference {
             .putFloat(key(c, "scanline"), profile.scanlineIntensity)
             .putFloat(key(c, "lcd"), profile.lcdGridIntensity)
             .putString(key(c, "maskType"), profile.maskType.name)
+            .putFloat(key(c, "panelGlare"), profile.panelGlare)
+            .putFloat(key(c, "panelGhost"), profile.panelGhost)
             .putString(key(c, "corner"), profile.sourceCorner.name)
             .putInt(key(c, "sourceScale"), profile.sourceScale)
             .putBoolean(key(c, "guide"), profile.showSourceGuide)

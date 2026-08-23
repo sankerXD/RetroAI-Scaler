@@ -8,12 +8,15 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.transition.AutoTransition
+import android.transition.TransitionManager
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.Button
@@ -21,6 +24,7 @@ import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.retroai.scaler.R
@@ -515,6 +519,7 @@ class FloatingBallManager(
                     R.id.chipScale6x -> AiScale.X6
                     else -> profile.aiScale
                 }
+                collapseAfterChoice(root)
                 applyEngine()
                 applyRenderProfile()
             }
@@ -532,6 +537,7 @@ class FloatingBallManager(
                     R.id.chipEngineEspcnUltra -> UpscaleEngine.ESPCN_ULTRA
                     else -> profile.engine
                 }
+                collapseAfterChoice(root)
                 applyEnginePreset()
                 syncScaleChipsEnabled(root)
                 applyEngine()
@@ -584,19 +590,32 @@ class FloatingBallManager(
                     R.id.chipMaskAperture -> MaskType.APERTURE
                     R.id.chipMaskShadow -> MaskType.SHADOW
                     R.id.chipMaskSlot -> MaskType.SLOT
+                    R.id.chipMaskLcdDmg -> MaskType.LCD_DMG
+                    R.id.chipMaskLcdGbc -> MaskType.LCD_GBC
                     else -> MaskType.NONE
                 }
+                // A panel whose cell grid is at the CRT default is a panel you
+                // cannot see, and the first thing anyone does after picking one
+                // is wonder whether it did anything. The two effects want very
+                // different amounts of the same slider - a phosphor triad reads
+                // at 15%, a dot matrix needs to be plainly there - so selecting
+                // a panel from a CRT-ish setting moves it once, visibly, with
+                // the slider following so nothing is hidden.
+                if (profile.maskType.isPanel && profile.lcdGridIntensity < 0.30f) {
+                    profile.lcdGridIntensity = 0.55f
+                }
+                collapseAfterChoice(root)
+                syncRetroControls(root)
                 applyRenderProfile()
             }
 
-        val tvLcd = root.findViewById<TextView>(R.id.tvLcdGridLabel)
-        tvLcd.text = triadLabel(profile.lcdGridIntensity)
         root.findViewById<SeekBar>(R.id.seekbarLcdGrid).apply {
             progress = (profile.lcdGridIntensity * 100).toInt()
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     profile.lcdGridIntensity = progress / 100f
-                    tvLcd.text = triadLabel(profile.lcdGridIntensity)
+                    root.findViewById<TextView>(R.id.tvLcdGridLabel).text =
+                        gridLabel(profile.maskType, profile.lcdGridIntensity)
                     applyRenderProfile()
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -604,11 +623,45 @@ class FloatingBallManager(
             })
         }
 
+        val tvGlare = root.findViewById<TextView>(R.id.tvPanelGlareLabel)
+        root.findViewById<SeekBar>(R.id.seekbarPanelGlare).apply {
+            progress = (profile.panelGlare * 100).toInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    profile.panelGlare = progress / 100f
+                    tvGlare.text = context.getString(R.string.menu_panel_glare, progress)
+                    applyRenderProfile()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+
+        val tvGhost = root.findViewById<TextView>(R.id.tvPanelGhostLabel)
+        root.findViewById<SeekBar>(R.id.seekbarPanelGhost).apply {
+            progress = (profile.panelGhost * 100).toInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    profile.panelGhost = progress / 100f
+                    tvGhost.text = context.getString(R.string.menu_panel_ghost, progress)
+                    applyRenderProfile()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+
+        syncRetroControls(root)
+
         // 6. Stop service - always reachable escape hatch
         root.findViewById<Button>(R.id.btnStopService).setOnClickListener {
             onServiceStopRequested()
         }
 
+        // Last, so the chip listeners above are already attached and every
+        // group starts closed showing the value it was restored with.
+        labelMaskChips(root)
+        wireExpanders(root)
         syncMenuToProfile(root)
     }
 
@@ -663,6 +716,11 @@ class FloatingBallManager(
         // fraction of a frame, not for a Vulkan bring-up.
         nativeBridge.nativeSetPixelEdge(profile.engine.isPixelEdge)
         nativeBridge.nativeSetMaskType(profile.maskType.id)
+        // Pushed with the mask, not only from the menu. This is the path a
+        // session start takes, and a panel restored from the saved profile with
+        // its glare and lag left at the renderer's defaults is a panel that
+        // looks wrong until the player happens to touch a slider.
+        nativeBridge.nativeSetPanel(profile.panelGlare, profile.panelGhost)
 
         // Snapshot what the user picked. The worker must not read `profile`,
         // which keeps changing on the main thread.
@@ -824,32 +882,7 @@ class FloatingBallManager(
 
     /** Reflects the (per-console) saved settings back into the controls. */
     private fun syncMenuToProfile(root: View) {
-        root.findViewById<ChipGroup>(R.id.chipGroupMask).check(
-            when (profile.maskType) {
-                MaskType.APERTURE -> R.id.chipMaskAperture
-                MaskType.SHADOW -> R.id.chipMaskShadow
-                MaskType.SLOT -> R.id.chipMaskSlot
-                MaskType.NONE -> R.id.chipMaskNone
-            }
-        )
-        root.findViewById<ChipGroup>(R.id.chipGroupScale).check(
-            when (profile.aiScale) {
-                AiScale.X1 -> R.id.chipScale1x
-                AiScale.X2 -> R.id.chipScale2x
-                AiScale.X3 -> R.id.chipScale3x
-                AiScale.X4 -> R.id.chipScale4x
-                AiScale.X5 -> R.id.chipScale5x
-                AiScale.X6 -> R.id.chipScale6x
-            }
-        )
-        root.findViewById<ChipGroup>(R.id.chipGroupMask).check(
-            when (profile.maskType) {
-                MaskType.APERTURE -> R.id.chipMaskAperture
-                MaskType.SHADOW -> R.id.chipMaskShadow
-                MaskType.SLOT -> R.id.chipMaskSlot
-                MaskType.NONE -> R.id.chipMaskNone
-            }
-        )
+        root.findViewById<ChipGroup>(R.id.chipGroupMask).check(maskChipId(profile.maskType))
         root.findViewById<ChipGroup>(R.id.chipGroupScale).check(
             when (profile.aiScale) {
                 AiScale.X1 -> R.id.chipScale1x
@@ -878,7 +911,168 @@ class FloatingBallManager(
             (profile.scanlineIntensity * 100).toInt()
         root.findViewById<SeekBar>(R.id.seekbarLcdGrid).progress =
             (profile.lcdGridIntensity * 100).toInt()
+        syncRetroControls(root)
+        syncExpanderValues(root)
+    }
 
+    private fun gridLabel(mask: MaskType, value: Float): String = context.getString(
+        if (mask.isPanel) R.string.menu_panel_grid else R.string.menu_mask,
+        (value * 100).toInt()
+    )
+
+    private fun maskChipId(mask: MaskType): Int = when (mask) {
+        MaskType.APERTURE -> R.id.chipMaskAperture
+        MaskType.SHADOW -> R.id.chipMaskShadow
+        MaskType.SLOT -> R.id.chipMaskSlot
+        MaskType.LCD_DMG -> R.id.chipMaskLcdDmg
+        MaskType.LCD_GBC -> R.id.chipMaskLcdGbc
+        MaskType.NONE -> R.id.chipMaskNone
+    }
+
+    /**
+     * Labels every mask chip from the enum, at runtime.
+     *
+     * The layout used to carry its own text for three of them, hard-coded in
+     * English, while the collapsed row read [MaskType.label] - so the row said
+     * 荫罩 and the chip under it said "Shadow". Two sources of truth for one
+     * label, and only one of them was translated. Writing them from the enum
+     * makes the mismatch unrepresentable rather than merely fixed.
+     */
+    private fun labelMaskChips(root: View) {
+        for (mask in MaskType.entries) {
+            root.findViewById<Chip>(maskChipId(mask)).text = mask.label(context)
+        }
+    }
+
+    /**
+     * One collapsible chip group: the row you tap, its chevron, the chips it
+     * hides, and the label that says what is selected while they are hidden.
+     */
+    private data class Expander(
+        val headerId: Int,
+        val chevronId: Int,
+        val groupId: Int,
+        val valueId: Int
+    )
+
+    private val expanders = listOf(
+        Expander(R.id.rowScaleHeader, R.id.icScaleChevron,
+                 R.id.chipGroupScale, R.id.tvScaleValue),
+        Expander(R.id.rowEngineHeader, R.id.icEngineChevron,
+                 R.id.chipGroupEngine, R.id.tvEngineValue),
+        Expander(R.id.rowMaskHeader, R.id.icMaskChevron,
+                 R.id.chipGroupMask, R.id.tvMaskValue)
+    )
+
+    /**
+     * Makes the three chip groups collapsible, as an accordion.
+     *
+     * They were horizontally scrolling rows, and six engines, six factors and
+     * now six screen types do not fit the overlay's width - so half of each
+     * group lived off the right edge behind a gesture nothing announced. The
+     * two panels added this round landed exactly there, which is how the
+     * problem surfaced.
+     *
+     * Stacking them into wrapped rows instead would have traded a hidden
+     * control for a wall of eighteen chips. Collapsed, each group is one line
+     * that states its current value; opened, it wraps and shows everything with
+     * nothing off screen. Opening one closes the others, so the menu's height
+     * is bounded by the largest group rather than by their sum.
+     */
+    private fun wireExpanders(root: View) {
+        for (e in expanders) {
+            root.findViewById<View>(e.headerId).setOnClickListener {
+                val open = root.findViewById<View>(e.groupId).visibility != View.VISIBLE
+                setExpanded(root, e, open, animate = true)
+            }
+        }
+        setExpanded(root, null, open = false, animate = false)
+    }
+
+    /** Opens [target] (or closes everything when it is null) and shuts the rest. */
+    private fun setExpanded(root: View, target: Expander?, open: Boolean, animate: Boolean) {
+        if (animate) {
+            // The scene root has to be the whole menu, not the group: the
+            // groups below an opening one move, and a transition scoped to the
+            // group would slide its chips in while everything under them jumped.
+            TransitionManager.beginDelayedTransition(
+                root as ViewGroup,
+                AutoTransition().apply {
+                    duration = 170L
+                    interpolator = DecelerateInterpolator()
+                }
+            )
+        }
+        for (e in expanders) {
+            val show = open && e.groupId == target?.groupId
+            root.findViewById<View>(e.groupId).visibility =
+                if (show) View.VISIBLE else View.GONE
+            val chevron = root.findViewById<ImageView>(e.chevronId)
+            val angle = if (show) 180f else 0f
+            if (animate) {
+                chevron.animate().rotation(angle).setDuration(170L)
+                    .setInterpolator(DecelerateInterpolator()).start()
+            } else {
+                chevron.rotation = angle
+            }
+        }
+    }
+
+    /**
+     * Closes the open group once a choice is made.
+     *
+     * Picking a chip is the end of that interaction, and leaving the group open
+     * afterwards means every selection permanently costs the height of the
+     * group that made it.
+     */
+    private fun collapseAfterChoice(root: View) {
+        setExpanded(root, null, open = false, animate = true)
+        // The row that just closed has to be showing the choice that closed it.
+        syncExpanderValues(root)
+    }
+
+    /** The value shown on each collapsed row. */
+    private fun syncExpanderValues(root: View) {
+        root.findViewById<TextView>(R.id.tvScaleValue).text =
+            if (profile.engine.usesNetwork) profile.aiScale.label
+            else context.getString(R.string.menu_group_value_na)
+        root.findViewById<TextView>(R.id.tvEngineValue).text = profile.engine.label(context)
+        root.findViewById<TextView>(R.id.tvMaskValue).text = profile.maskType.label(context)
+    }
+
+    /**
+     * Reflects the selected glass into the controls that belong to it.
+     *
+     * The scanline slider is disabled under a panel rather than hidden. A
+     * scanline on an LCD is not a matter of taste, it is a beam profile on a
+     * display that has no beam - the shader ignores it outright - and a control
+     * that silently does nothing reads exactly like a bug. Greyed out says the
+     * setting still exists and this display cannot have it.
+     */
+    private fun syncRetroControls(root: View) {
+        val panel = profile.maskType.isPanel
+
+        root.findViewById<TextView>(R.id.tvLcdGridLabel).text =
+            gridLabel(profile.maskType, profile.lcdGridIntensity)
+        root.findViewById<SeekBar>(R.id.seekbarLcdGrid).progress =
+            (profile.lcdGridIntensity * 100).toInt()
+
+        root.findViewById<SeekBar>(R.id.seekbarScanline).apply {
+            isEnabled = !panel
+            alpha = if (panel) 0.4f else 1.0f
+        }
+        root.findViewById<TextView>(R.id.tvScanlineLabel).alpha = if (panel) 0.4f else 1.0f
+
+        root.findViewById<View>(R.id.groupPanelControls).visibility =
+            if (panel) View.VISIBLE else View.GONE
+        root.findViewById<TextView>(R.id.tvPanelGlareLabel).text =
+            context.getString(R.string.menu_panel_glare, (profile.panelGlare * 100).toInt())
+        root.findViewById<SeekBar>(R.id.seekbarPanelGlare).progress =
+            (profile.panelGlare * 100).toInt()
+        root.findViewById<TextView>(R.id.tvPanelGhostLabel).text =
+            context.getString(R.string.menu_panel_ghost, (profile.panelGhost * 100).toInt())
+        root.findViewById<SeekBar>(R.id.seekbarPanelGhost).progress =
+            (profile.panelGhost * 100).toInt()
     }
 
     /**
@@ -1086,11 +1280,9 @@ class FloatingBallManager(
         )
     }
 
-    private fun triadLabel(value: Float): String =
-        context.getString(R.string.menu_mask, (value * 100).toInt())
-
     private fun applyRenderProfile() {
         nativeBridge.nativeSetMaskType(profile.maskType.id)
+        nativeBridge.nativeSetPanel(profile.panelGlare, profile.panelGhost)
         nativeBridge.nativeSetHd2d(profile.hd2dEnabled, profile.hd2dStrength)
         nativeBridge.nativeSetDof(profile.dofStrength)
         nativeBridge.nativeSetBloom(profile.bloomStrength)

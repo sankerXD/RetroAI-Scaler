@@ -18,7 +18,7 @@
     <string name="status_service_running">AI enhancement running</string>
     <string name="status_service_stopped">AI enhancement stopped</string>
     <string name="btn_start_service">Start the AI engine</string>
-    <string name="btn_stop_service">Stop the service</string>
+    <string name="btn_stop_service">Stop the AI engine</string>
     <string name="hw_detecting">Detecting hardware…</string>
 
     <!-- Main screen: console section -->
@@ -88,9 +88,16 @@
     <string name="menu_show_guide">Show the capture frame</string>
     <string name="menu_hide_guide">Hide the capture frame</string>
     <string name="menu_restore_ra_config">Restore RetroArch config</string>
-    <string name="menu_section_retro">CRT simulation</string>
+    <string name="menu_group_value_na">n/a</string>
+    <string name="menu_group_scale">Reconstruction factor</string>
+    <string name="menu_group_engine">Engine</string>
+    <string name="menu_group_mask">Mask type</string>
+    <string name="menu_section_retro">Display simulation</string>
     <string name="menu_scanline">CRT scanline strength  %1$d%%</string>
     <string name="menu_mask">Mask strength  %1$d%%</string>
+    <string name="menu_panel_grid">LCD grid strength  %1$d%%</string>
+    <string name="menu_panel_glare">Ambient light / reflection  %1$d%%</string>
+    <string name="menu_panel_ghost">LCD ghosting  %1$d%%</string>
     <string name="menu_calibrate">Calibrate AI cost</string>
     <string name="menu_stop_service">Stop AI enhancement</string>
 
@@ -177,6 +184,8 @@
     <string name="mask_aperture">Aperture</string>
     <string name="mask_shadow">Shadow</string>
     <string name="mask_slot">Slot</string>
+    <string name="mask_lcd_dmg">Game Boy</string>
+    <string name="mask_lcd_gbc">Game Boy Color</string>
 
     <!-- RetroArch config manager -->
     <string name="cfg_no_all_files">“All files access” is missing</string>
@@ -262,4 +271,21 @@
     <string name="shim_link_dump">Dump next frame</string>
     <string name="shim_link_idle">Not running.</string>
     <string name="shim_link_notification">Waiting for the emulator</string>
+
+    <!-- Main screen: settings card -->
+    <string name="section_settings">Settings</string>
+    <string name="settings_check_update">Check for updates</string>
+    <string name="settings_check_now">Check</string>
+    <string name="settings_checking">Checking…</string>
+    <string name="settings_version_installed">Installed %1$s</string>
+    <string name="settings_up_to_date">%1$s is the latest release</string>
+    <string name="settings_update_found">%1$s is available</string>
+    <string name="settings_update_failed">Could not reach GitHub (%1$s)</string>
+    <string name="settings_open">Open</string>
+    <string name="dialog_update_title">A new version is available</string>
+    <string name="dialog_update_message">Installed %1$s, latest %2$s.\n\nThe release page opens in your browser; download the APK there and install it over this one.</string>
+    <string name="dialog_update_open">Open the release page</string>
+    <string name="status_hint_running">Frames are coming straight from the emulator</string>
+    <string name="status_hint_stopped">Start the engine, then launch a game</string>
+    <string name="version_pill">v%1$s</string>
 </resources>

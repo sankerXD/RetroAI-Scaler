@@ -97,8 +97,24 @@ class NativeBridge {
     /** Must be called ON the capture thread before that thread exits. */
     external fun nativeDetachEglContext()
 
-    /** 0 none, 1 aperture grille, 2 shadow mask, 3 slot mask. */
+    /**
+     * 0 none, 1 aperture grille, 2 shadow mask, 3 slot mask,
+     * 4 Game Boy panel, 5 Game Boy Color panel.
+     *
+     * 1-3 model a CRT's shadow mask, 4-5 a reflective LCD. One selector because
+     * only one piece of glass can sit in front of the picture, not because the
+     * two are the same kind of thing.
+     */
     external fun nativeSetMaskType(maskType: Int)
+
+    /**
+     * Reflective-panel parameters, both 0..1.
+     *
+     * glare: how bright the room the panel is reflecting is.
+     * ghost: how slow the liquid crystal is. Only has an effect while a panel
+     *   is selected - a CRT has no crystal to be slow.
+     */
+    external fun nativeSetPanel(glare: Float, ghost: Float)
 
     /** Scale2x-style edge reconstruction (no network). */
     external fun nativeSetPixelEdge(enabled: Boolean)

@@ -189,8 +189,25 @@ public:
     void requestSourceDetection(int expectedWidth, int expectedHeight);
     bool getDetectedRect(RectI& out) const;
 
-    /** 0 none, 1 aperture grille, 2 shadow mask, 3 slot mask. */
+    /**
+     * 0 none, 1 aperture grille, 2 shadow mask, 3 slot mask,
+     * 4 Game Boy panel, 5 Game Boy Color panel.
+     *
+     * 1-3 model a CRT's shadow mask and 4-5 a reflective LCD. They share a
+     * selector because only one piece of glass can be in front of the picture
+     * at a time, not because they are the same kind of thing.
+     */
     void setMaskType(int type);
+
+    /**
+     * Reflective-panel parameters.
+     *
+     * glare: how bright the room is - drives the ambient floor, the black lift,
+     *   the flattening of the tone curve and the highlight on the front glass.
+     * ghost: how slow the crystal is, 0 = instant. Costs a native-resolution
+     *   pass per frame and nothing else; at 160x144 that is 23k pixels.
+     */
+    void setPanel(float glare, float ghost);
 
     /** Scale2x-style edge reconstruction instead of the network. */
     void setPixelEdgeEnabled(bool enabled);
@@ -477,11 +494,50 @@ private:
     float lcdGridIntensity_{0.0f};
     bool pixelEdgeEnabled_{false};
     int maskType_{0};
+    float panelGlare_{0.35f};
+    float panelGhost_{0.0f};
 
     // GL Programs and Buffers
     GLuint quadVao_{0};
     GLuint quadVbo_{0};
     GLuint oesPassProgram_{0};
+
+    // ---- Reflective-panel lag ----
+    //
+    // A native-resolution ping-pong pair. Small enough (160x144 for a Game Boy)
+    // that the pass costs nothing measurable, and native resolution is also
+    // where it BELONGS: the crystal is slow, not the glass in front of it, so
+    // the lag has to happen before anything downstream - including the network,
+    // which reads the same texture. Applying it at output resolution instead
+    // would smear the reconstruction rather than the panel, and the trails
+    // would arrive one upscale too late.
+    GLuint ghostProgram_{0};
+    GLuint ghostTex_[2]{0, 0};
+    int ghostIndex_{0};
+    int ghostW_{0};
+    int ghostH_{0};
+    /**
+     * False until a frame has been written with the current geometry.
+     *
+     * The first frame after a console change, a resume or a resize has nothing
+     * valid to blend with, and blending with what happens to be in the texture
+     * shows the previous game bleeding through for a second. That frame is
+     * taken as-is instead.
+     */
+    bool ghostValid_{false};
+    /**
+     * When the previous lag step ran, so the decay is measured in milliseconds
+     * rather than in frames.
+     *
+     * A fixed per-frame fraction makes the trail twice as long at 30 fps as at
+     * 60, and the two test handhelds run 60 Hz and 144 Hz panels. The crystal
+     * does not know what the frame rate is.
+     */
+    std::chrono::steady_clock::time_point ghostLast_{};
+    bool ensureGhostTextures();
+    /** Runs the lag pass; returns the texture the composite should sample. */
+    GLuint runGhostPass(GLuint externalTexId, int frameWidth, int frameHeight);
+    bool ghostActive() const { return panelGhost_ > 0.001f && maskType_ >= 4; }
 
     // ---- NCNN ESPCN Y-channel path ----
     //
@@ -653,6 +709,10 @@ private:
         GLint useNeuralY{-1};
         GLint pixelEdge{-1};
         GLint maskType{-1};
+        GLint panelLightDir{-1};
+        GLint panelGlare{-1};
+        GLint ghostTex{-1};
+        GLint useGhost{-1};
     } uni_;
 
     struct {
@@ -661,6 +721,17 @@ private:
         GLint sourceRect{-1};
         GLint nativeRes{-1};
     } yUni_;
+
+    struct {
+        GLint externalTex{-1};
+        GLint prevTex{-1};
+        GLint captureSize{-1};
+        GLint sourceRect{-1};
+        GLint nativeRes{-1};
+        GLint rise{-1};
+        GLint fall{-1};
+        GLint reset{-1};
+    } gUni_;
 
     EspcnInference espcnEngine_{};
     PerformanceStats stats_{};

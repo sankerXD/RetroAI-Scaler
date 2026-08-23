@@ -23,6 +23,7 @@ keystore.properties
 
 # Reference clone of RetroArch slang-shaders, not part of this project
 /crt/
+/lcd/
 
 # Python venv used for model training
 .venv/

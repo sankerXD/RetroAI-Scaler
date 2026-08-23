@@ -3,18 +3,44 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background_dark"
-    android:padding="20dp">
+    android:background="@color/background_dark">
 
-    <!-- Everything above the action button scrolls: the permission list is
-         taller than a 960px handheld screen once all three rows are listed. -->
+    <!--
+        NO PADDING ON THE ROOT. The page's margin lives on the scroll area and
+        the button instead, so the edge band below can reach the window's real
+        edge - inset by 14dp it read as a box drawn on the page rather than as
+        light around the screen.
+    -->
+
+    <!--
+        The scroll area IS the shell.
+
+        Carrying the panel as this view's own background rather than as a
+        wrapper inside it is what lets the banner hang off the bottom of the
+        display: the scroll area runs to the window's bottom edge, so the
+        surface does too, and there is nothing left to draw a closing edge with.
+        A wrapper inside would have ended where its content ended - which is
+        the version that looked like a card stopping under the last row.
+
+        Everything scrolls, because the permission list is taller than a 960px
+        handheld screen once all three rows are listed, and clipToPadding keeps
+        the last card scrollable out from behind the floating button.
+    -->
     <ScrollView
         android:id="@+id/scrollContent"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginEnd="14dp"
+        android:background="@drawable/bg_shell"
+        android:clipToPadding="false"
+        android:paddingStart="10dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="92dp"
         android:scrollbars="none"
-        app:layout_constraintBottom_toTopOf="@id/btnToggleService"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <LinearLayout
@@ -22,32 +48,24 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/tvAppTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/app_name"
-                android:textColor="@color/primary"
-                android:textSize="24sp"
-                android:textStyle="bold" />
+            <!--
+                Header content: no surface of its own, it is on the shell.
 
-            <TextView
-                android:id="@+id/tvAppSubtitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/app_subtitle"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
-
-            <!-- Status Card -->
+                The identity and the state, together, at the size of what they
+                report. Both used to be small text in a corner and a 12dp dot,
+                which on a 1280x960 handheld left the middle third of the
+                screen empty once everything was granted - the state of the app
+                being the only thing it had left to say, said in the smallest
+                type on the page.
+            -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_card"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingStart="10dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="10dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -55,32 +73,96 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <View
-                        android:id="@+id/indicatorStatus"
-                        android:layout_width="12dp"
-                        android:layout_height="12dp"
-                        android:background="@drawable/bg_badge" />
+                    <ImageView
+                        android:id="@+id/imgLogoMark"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/ic_logo_mark" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvAppTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.01"
+                            android:text="@string/app_name"
+                            android:textColor="@color/text_primary"
+                            android:textSize="22sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvAppSubtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/app_subtitle"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/tvStatusText"
-                        android:layout_width="match_parent"
+                        android:id="@+id/tvVersionPill"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:text="@string/status_service_stopped"
-                        android:textColor="@color/text_primary"
-                        android:textSize="20sp"
-                        android:textStyle="bold" />
+                        android:background="@drawable/bg_pill_muted"
+                        android:textColor="@color/text_label"
+                        android:textSize="11sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/tvDeviceInfo"
+                <!-- The state, at the size of the thing it is reporting. -->
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/hw_detecting"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
+                    <com.retroai.scaler.ui.StatusPulseView
+                        android:id="@+id/statusPulse"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvStatusText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/status_service_stopped"
+                            android:textColor="@color/text_primary"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvStatusHint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textColor="@color/accent_green_dim"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvDeviceInfo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/hw_detecting"
+                            android:textColor="@color/text_label"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
             </LinearLayout>
 
             <!--
@@ -92,18 +174,47 @@
                 android:id="@+id/cardSetup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card_inner"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="12dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:id="@+id/headerSetup"
+                    style="@style/CardHeaderRow">
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_card_setup"
+                        app:tint="@color/text_label" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.14"
+                        android:text="@string/shim_setup_title"
+                        android:textColor="@color/text_label"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/chevronSetup"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_down" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/bodySetup"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/shim_setup_title"
-                    android:textColor="@color/primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
+
 
 
                 <!-- Hidden as a row once setup is done: two gone buttons still
@@ -174,6 +285,7 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
+                </LinearLayout>
             </LinearLayout>
 
             <!--
@@ -197,18 +309,47 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_card_inner"
                 android:orientation="vertical"
                 android:padding="16dp"
                 android:visibility="gone">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:id="@+id/headerSpecial"
+                    style="@style/CardHeaderRow">
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_card_display"
+                        app:tint="@color/accent_orange" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.14"
+                        android:text="@string/special_mode_title"
+                        android:textColor="@color/accent_orange"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/chevronSpecial"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_down" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/bodySpecial"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/special_mode_title"
-                    android:textColor="@color/accent_orange"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
+
 
                 <TextView
                     android:id="@+id/tvSpecialMode"
@@ -229,6 +370,7 @@
                     android:textColor="@color/accent_orange"
                     android:textSize="12sp"
                     app:strokeColor="@color/accent_orange" />
+                </LinearLayout>
             </LinearLayout>
             <!--
                 Console Card. Hidden in direct mode, where the frames carry
@@ -241,17 +383,46 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_card_inner"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="12dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:id="@+id/headerConsole"
+                    style="@style/CardHeaderRow">
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_card_console"
+                        app:tint="@color/text_label" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.14"
+                        android:text="@string/section_console"
+                        android:textColor="@color/text_label"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/chevronConsole"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_down" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/bodyConsole"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/section_console"
-                    android:textColor="@color/primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
+
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -287,6 +458,7 @@
                     android:text=""
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Permissions Card -->
@@ -295,17 +467,46 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card"
+                android:background="@drawable/bg_card_inner"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="12dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:id="@+id/headerPermissions"
+                    style="@style/CardHeaderRow">
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_card_shield"
+                        app:tint="@color/text_label" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.14"
+                        android:text="@string/section_permissions"
+                        android:textColor="@color/text_label"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/chevronPermissions"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_down" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/bodyPermissions"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/section_permissions"
-                    android:textColor="@color/primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
+
 
                 <!-- Overlay -->
                 <LinearLayout
@@ -424,19 +625,73 @@
                         android:textColor="@color/primary"
                         android:textSize="12sp" />
                 </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
 
-                <!--
-                    Language, last in this card because it is the one row here
-                    that is not a permission - it is put with them because this
-                    is the setup card, and setting the language is part of
-                    setting the app up once.
-                -->
+            <!--
+                SETTINGS. Language moved here out of the permissions card, where
+                it had been filed under "things you do once" - true, and the
+                reason someone looking for it could not find it, because nothing
+                about a list of permissions suggests the language is in it.
+            -->
+            <LinearLayout
+                android:id="@+id/cardSettings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card_inner"
+                android:orientation="vertical"
+                android:padding="12dp">
+
                 <LinearLayout
+                    android:id="@+id/headerSettings"
+                    style="@style/CardHeaderRow">
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_card_settings"
+                        app:tint="@color/text_label" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.14"
+                        android:text="@string/section_settings"
+                        android:textColor="@color/text_label"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/chevronSettings"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_down" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/bodySettings"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:orientation="vertical">
+
+
+                <LinearLayout
+                    android:id="@+id/rowLanguage"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_settings_row"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:minHeight="44dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp">
 
                     <TextView
                         android:layout_width="0dp"
@@ -446,31 +701,110 @@
                         android:textColor="@color/text_primary"
                         android:textSize="14sp" />
 
-                    <Button
-                        android:id="@+id/btnPickLanguage"
-                        style="@style/Widget.MaterialComponents.Button.TextButton"
+                    <TextView
+                        android:id="@+id/tvLanguageValue"
                         android:layout_width="wrap_content"
-                        android:layout_height="36dp"
+                        android:layout_height="wrap_content"
                         android:text="@string/language_system"
                         android:textColor="@color/primary"
-                        android:textSize="12sp" />
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowUpdate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_settings_row"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="44dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_check_update"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tvUpdateStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textColor="@color/text_label"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvUpdateAction"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_check_now"
+                        android:textColor="@color/primary"
+                        android:textSize="13sp" />
+                </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
 
-    <!-- Start / Stop Action Button -->
+    <!--
+        Start / Stop, floating over the content.
+
+        Capped, centred, and lifted off the page. It used to be a 1240px bar
+        pinned across the bottom with the scroll area ending above it: a
+        straight full-width edge on a screen made of rounded cards, cutting off
+        whatever was behind it rather than letting it pass underneath.
+
+        The shadow is TINTED rather than black - on a #121418 background a black
+        shadow is invisible, so the lift would have been asserted by the layout
+        and seen by nobody.
+    -->
     <Button
         android:id="@+id/btnToggleService"
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_width="0dp"
+        android:layout_height="54dp"
         android:background="@drawable/bg_btn_primary"
+        android:elevation="16dp"
+        android:layout_marginBottom="30dp"
+        android:letterSpacing="0.02"
+        android:outlineAmbientShadowColor="@color/primary"
+        android:outlineSpotShadowColor="@color/primary"
+        android:stateListAnimator="@animator/press_scale"
         android:text="@string/btn_start_service"
         android:textColor="#000000"
         android:textSize="16sp"
         android:textStyle="bold"
         app:backgroundTint="@null"
-        app:layout_constraintBottom_toBottomOf="parent" />
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintWidth_max="360dp"
+        app:layout_constraintWidth_percent="1.0" />
+
+    <!--
+        The edge band. Last in the file so it draws over everything, and filling
+        the root exactly - which is why the root carries no padding: the light
+        belongs to the window's edge, not to the content's margin.
+    -->
+    <com.retroai.scaler.ui.EdgeGlowView
+        android:id="@+id/edgeGlow"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

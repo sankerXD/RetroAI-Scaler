@@ -14,7 +14,7 @@
     <string name="status_service_running">AI 增强引擎运行中</string>
     <string name="status_service_stopped">AI 增强引擎已停止</string>
     <string name="btn_start_service">启动 AI 增强引擎</string>
-    <string name="btn_stop_service">停止外挂服务</string>
+    <string name="btn_stop_service">停止 AI 增强引擎</string>
     <string name="hw_detecting">硬件检测中…</string>
 
     <string name="section_console">游玩机种</string>
@@ -70,9 +70,16 @@
     <string name="menu_show_guide">显示取景框</string>
     <string name="menu_hide_guide">隐藏取景框</string>
     <string name="menu_restore_ra_config">还原 RetroArch 配置</string>
+    <string name="menu_group_value_na">不适用</string>
+    <string name="menu_group_scale">重建倍率</string>
+    <string name="menu_group_engine">引擎</string>
+    <string name="menu_group_mask">遮罩类型</string>
     <string name="menu_section_retro">复古质感模拟</string>
     <string name="menu_scanline">CRT 扫描线强度  %1$d%%</string>
     <string name="menu_mask">遮罩强度  %1$d%%</string>
+    <string name="menu_panel_grid">液晶网格强度  %1$d%%</string>
+    <string name="menu_panel_glare">环境光 / 反光  %1$d%%</string>
+    <string name="menu_panel_ghost">液晶拖影  %1$d%%</string>
     <string name="menu_calibrate">校准 AI 耗时</string>
     <string name="menu_stop_service">停止 AI 增强</string>
 
@@ -143,6 +150,8 @@
     <string name="mask_aperture">光栅</string>
     <string name="mask_shadow">荫罩</string>
     <string name="mask_slot">狭缝</string>
+    <string name="mask_lcd_dmg">GB 液晶</string>
+    <string name="mask_lcd_gbc">GBC 液晶</string>
 
     <string name="cfg_no_all_files">缺少「所有文件访问」权限</string>
     <string name="cfg_no_all_files_write">缺少「所有文件访问」权限，无法写入 RetroArch 配置</string>
@@ -220,4 +229,20 @@
     <string name="shim_link_dump">落盘下一帧</string>
     <string name="shim_link_idle">未运行。</string>
     <string name="shim_link_notification">正在等待模拟器</string>
+
+    <string name="section_settings">设置</string>
+    <string name="settings_check_update">检查版本更新</string>
+    <string name="settings_check_now">检查</string>
+    <string name="settings_checking">检查中…</string>
+    <string name="settings_version_installed">当前 %1$s</string>
+    <string name="settings_up_to_date">%1$s 已是最新版本</string>
+    <string name="settings_update_found">发现新版本 %1$s</string>
+    <string name="settings_update_failed">连不上 GitHub（%1$s）</string>
+    <string name="settings_open">打开</string>
+    <string name="dialog_update_title">有新版本</string>
+    <string name="dialog_update_message">当前 %1$s，最新 %2$s。\n\n将用浏览器打开发布页，在那里下载 APK 覆盖安装即可。</string>
+    <string name="dialog_update_open">打开发布页</string>
+    <string name="status_hint_running">画面正从模拟器内部直接取帧</string>
+    <string name="status_hint_stopped">先启动引擎，再从前端启动游戏</string>
+    <string name="version_pill">v%1$s</string>
 </resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The same button while the engine is running, when it means "stop".
+
+  Same construction as the accent one so the lift does not disappear along with
+  the colour - only the rim is dimmer, because a stop control should not be the
+  brightest thing on the page.
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <gradient
+                        android:angle="270"
+                        android:endColor="#1B212C"
+                        android:startColor="#2A3342"
+                        android:type="linear" />
+                    <corners android:radius="14dp" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="#00000000" />
+                    <corners android:radius="14dp" />
+                    <stroke
+                        android:width="1.5dp"
+                        android:color="#4DFFFFFF" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</ripple>

@@ -68,7 +68,15 @@ uniform float uBloomRadius;   // how far it bleeds, in native texels
 uniform int uAiEnabled;
 uniform float uScanlineIntensity;
 uniform float uMaskStrength;
-uniform int uMaskType;      // 0 none, 1 aperture grille, 2 shadow mask, 3 slot
+// 0 none, 1 aperture grille, 2 shadow mask, 3 slot,
+// 4 Game Boy panel, 5 Game Boy Color panel.
+// 1-3 are CRT masks and 4-5 are reflective LCD panels; the two are different
+// models of a different piece of glass and share only the selector.
+uniform int uMaskType;
+uniform vec2 uPanelLightDir; // direction the light arrives FROM, in output uv
+uniform float uPanelGlare;   // how bright the room the panel is reflecting is
+uniform sampler2D uGhostTex; // native-res frame with the panel's lag applied
+uniform int uUseGhost;
 uniform int uShowGuide;
 uniform sampler2D uYHiTex;   // ESPCN reconstructed luminance
 uniform sampler2D uBaseTex;  // native-res RGB matching uYHiTex
@@ -93,6 +101,50 @@ float bandCover(float x0, float w, float lo, float hi) {
     return c / max(w, 1e-6);
 }
 
+/**
+ * The Game Boy's four shades, as a CONTINUOUS ramp in linear light.
+ *
+ * The real panel has exactly four states and a shader that quantised to them
+ * would be more faithful to the hardware - and would throw away everything the
+ * upscaler just did. Every value the network reconstructs between two shades is
+ * the antialiasing on a rebuilt edge; snapping it to the nearest of four
+ * removes the edge and leaves the staircase. So the four colours set the ramp
+ * and the picture keeps its intermediate values.
+ *
+ * DMG shades #0f380f / #306230 / #8bac0f / #9bbc0f, decoded to linear.
+ */
+vec3 dmgRamp(float t) {
+    vec3 c0 = vec3(0.0020, 0.0356, 0.0020);
+    vec3 c1 = vec3(0.0254, 0.1220, 0.0254);
+    vec3 c2 = vec3(0.2632, 0.4205, 0.0020);
+    vec3 c3 = vec3(0.3345, 0.5114, 0.0020);
+    float s = clamp(t, 0.0, 1.0) * 3.0;
+    vec3 c = mix(c0, c1, clamp(s, 0.0, 1.0));
+    c = mix(c, c2, clamp(s - 1.0, 0.0, 1.0));
+    return mix(c, c3, clamp(s - 2.0, 0.0, 1.0));
+}
+
+/**
+ * The Game Boy Color's colour space, in linear light.
+ *
+ * Pokefan531's sRGB profile from the libretro colour-mangler (public domain),
+ * written out as three dot products rather than a mat4 because the matrix in
+ * the original is laid out by ROW in the source and consumed by COLUMN by the
+ * GLSL constructor - the two readings differ and only one of them is what runs.
+ * Every row sums to 1, so white stays white.
+ *
+ * This is not a stylistic tint. GBC artists were looking at a dim reflective
+ * panel with heavily overlapping primaries, and compensated - which is why
+ * their palettes look radioactive on a modern display. Undoing that is what
+ * makes the picture look like the console instead of like the ROM.
+ */
+vec3 gbcColor(vec3 c) {
+    c *= 0.91;  // the panel's white is below the signal's
+    return vec3(dot(c, vec3(0.9050, 0.1950, -0.1000)),
+                dot(c, vec3(0.1000, 0.6500,  0.2500)),
+                dot(c, vec3(0.1575, 0.1425,  0.7000)));
+}
+
 // Pixel-art sampling: keeps each native pixel a crisp square but antialiases
 // its edge over exactly one output pixel. Plain bilinear turns sprite art into
 // mush at 4x; plain nearest gives ragged diagonals.
@@ -114,6 +166,14 @@ bool inside(vec2 p, vec4 r) {
 // (e.g. the alignment guide), which shows up as a coloured fringe around the
 // whole enhanced image.
 vec3 sampleSource(vec2 uv) {
+    // The panel's own lag, when it is switched on. uGhostTex is the source
+    // window already resolved to native resolution, so uv addresses it
+    // directly - and every reader of the source goes through here, which is
+    // what keeps the lag from being visible in one path and absent in another.
+    if (uUseGhost != 0) {
+        vec2 g = clamp(uv * uNativeRes, vec2(0.5), uNativeRes - vec2(0.5));
+        return texture(uGhostTex, g / uNativeRes).rgb;
+    }
     // uv spans the source rect edge to edge, so uv * size IS the pixel
     // position inside it: uv=(i+0.5)/size must land exactly on texel centre
     // i+0.5. The previous mapping (0.5 + uv*(size-1)) spread uv across texel
@@ -605,7 +665,216 @@ void main() {
     // than like a screen. Lottes' masks assume linear input for exactly this
     // reason, so decode, apply, re-encode.
     // ---------------------------------------------------------------
-    if (uScanlineIntensity > 0.001 || uMaskStrength > 0.001) {
+    if (uMaskType >= 4) {
+        // ---------------------------------------------------------------
+        // Reflective LCD panel - Game Boy and Game Boy Color.
+        //
+        // NOT a fourth mask with different geometry. A shadow mask is an
+        // energy-conserving multiplier: the phosphors it hides are lit by the
+        // same beam, so its mean stays at 1 and the picture keeps its
+        // brightness. A reflective panel has no beam at all. Light enters the
+        // front, crosses the liquid crystal, bounces off a rear mirror and
+        // comes back out through the same cell - so the panel is dimmer than
+        // its surroundings, its black is whatever the front polariser happens
+        // to reflect, and its contrast collapses as the room gets brighter.
+        // Conserving energy here would delete the effect.
+        //
+        // What it does keep is one cell per GAME pixel. For the CRT masks that
+        // was a compromise (section 3: a real shadow mask has a fixed pitch on
+        // the glass, and we gave that up to kill a colour beat against the
+        // integer scale). Here there is nothing to trade - the cell grid of an
+        // LCD IS the pixel grid.
+        //
+        // Scanlines are deliberately skipped in this branch. There is no beam
+        // to have a profile, and the slider is greyed out to say so.
+        // ---------------------------------------------------------------
+        bool gbc = uMaskType == 5;
+        float s = clamp(uMaskStrength, 0.0, 1.0);
+        vec3 lin = pow(max(resultColor, vec3(0.0)), vec3(2.2));
+
+        // 1. What the panel does to colour.
+        if (gbc) {
+            lin = gbcColor(lin);
+        } else {
+            lin = dmgRamp(pow(clamp(getLuma(lin), 0.0, 1.0), 1.0 / 2.2));
+        }
+
+        // 2. Cell geometry, area weighted exactly like the CRT triads.
+        //
+        // The GBC numbers are measured, not chosen: fishku's authentic_gbc
+        // (CC0) counted them off photographs of a panel - a subpixel is 0.296
+        // of the cell wide and 0.910 of it tall, so the lit area is
+        // 0.888 x 0.910 and the rest is the matrix between cells.
+        //
+        // The DMG's gap is WIDER, not narrower. Its cell is a single monochrome
+        // segment with no subpixel structure to pack in, and the chunky grid
+        // that gap produces is the thing people mean when they say a picture
+        // looks like a Game Boy. Getting this the wrong way round - which the
+        // first version did - leaves the DMG with a sub-pixel-wide gap that
+        // area weighting renders as a faint line, and the panel reads as a
+        // slightly dim screen rather than as a dot matrix.
+        float k = max(uOutputRect.z / max(uNativeRes.x, 1.0), 1.0);
+        float w = min(1.0 / k, 1.0);
+        vec2 g = uv * uNativeRes;
+        float fillX = gbc ? 0.888 : 0.840;
+        float fillY = gbc ? 0.910 : 0.840;
+        float loX = 0.5 - 0.5 * fillX;
+        float hiX = 0.5 + 0.5 * fillX;
+        float loY = 0.5 - 0.5 * fillY;
+        float hiY = 0.5 + 0.5 * fillY;
+        float x0 = fract(fract(g.x) - 0.5 * w);
+        float y0 = fract(fract(g.y) - 0.5 * w);
+        float covX = bandCover(x0, w, loX, hiX);
+        float covY = bandCover(y0, w, loY, hiY);
+
+        // The RGB stripes go INTO the horizontal coverage, they are not a tint
+        // multiplied over it afterwards.
+        //
+        // The difference is not stylistic, it is whether the panel has a colour
+        // cast. A separate tint term is a second function of x multiplied by a
+        // grid that is also a function of x, and the mean of that product is
+        // not the product of the means - measured at 4.5% channel imbalance,
+        // the same class of fault as the colour crawl in section 3 and just as
+        // hard to see in review. Folded into the coverage, each channel's mean
+        // over a cell is mix(fillX, fillX/3, sp) * fillY for every channel
+        // alike, and the balance is exact by construction rather than by
+        // measurement.
+        //
+        // sp is how much of the cell's width reads as a triad rather than as
+        // one solid bar. Deliberately below 1: at arm's length a GBC does not
+        // show its subpixels, and at full strength this stops being panel
+        // texture and becomes a colour pattern laid over the game.
+        //
+        // Faded out below k=3 because there is nothing to resolve there - one
+        // screen pixel spans more than a whole stripe, so what survives is not
+        // a triad but a fixed red-ish/green-ish split of every game pixel. The
+        // CRT masks degrade to a flat dim for the same reason at the same
+        // place; this reaches it by fading rather than by area weighting alone.
+        float sp = gbc ? 0.45 * s * smoothstep(2.0, 3.0, k) : 0.0;
+        vec3 covC = vec3(covX);
+        if (sp > 0.001) {
+            float sub = fillX / 3.0;
+            covC = mix(covC,
+                       vec3(bandCover(x0, w, loX,             loX + sub),
+                            bandCover(x0, w, loX + sub,       loX + 2.0 * sub),
+                            bandCover(x0, w, loX + 2.0 * sub, hiX)),
+                       sp);
+        }
+
+        // The gap is substrate seen through the front glass, not black.
+        float gap = mix(1.0, gbc ? 0.32 : 0.52, s);
+        vec3 grid = mix(vec3(gap), vec3(1.0), covC * covY);
+        // Normalised over one cell so the slider moves the GRID and nothing
+        // else. Without this every notch of it is also a dimmer, working
+        // against the tone curve below - which sets the white point on purpose.
+        // Separable in x and y, so this mean is exact rather than fitted.
+        grid /= max(gap + (1.0 - gap) * mix(fillX, fillX / 3.0, sp) * fillY, 1e-3);
+        float cell = covX * covY;
+
+        // 3. The drop shadow, and this is the part that says "reflective".
+        //
+        // The crystal sits above a mirror with a gap between them, so light
+        // arriving at an angle crosses one cell going in and a different one
+        // coming out: a dark cell throws a real shadow onto the reflector
+        // beside it. That is why Game Boy pixels look raised instead of
+        // printed, and no amount of grid tuning substitutes for it.
+        //
+        // One direction for the whole panel, not a radial one. Light reaching
+        // a hand-held screen is overwhelmingly the sky or the ceiling, which is
+        // far enough away to arrive parallel; a shadow that fans out from a
+        // point on the glass says the lamp is an inch above it.
+        float occl = 1.0 - clamp(
+            getLuma(sampleSourceSharp(uv + uPanelLightDir * 0.45 / uNativeRes)), 0.0, 1.0);
+        // Mostly in the gap, where the reflector is seen directly - which is
+        // also why the gap width above decides how much of this is visible at
+        // all. A cell packed edge to edge leaves nowhere for a shadow to fall.
+        lin *= 1.0 - s * 0.70 * occl * (1.0 - cell);
+
+        lin *= grid;
+
+        // 4. Illumination: EVEN across the panel.
+        //
+        // Two shapes were tried on the device and both were rejected by looking
+        // at them, which is the only instrument that settles this.
+        //
+        // First a soft gaussian somewhere on the glass, on the reasoning that a
+        // room has a window in it. That reads as a smudge parked in the middle
+        // of the game: the panel is small and hand-held, so nothing about a
+        // room reflection would stay put relative to the picture, and a
+        // stationary bright patch is read as dirt rather than as light.
+        //
+        // Then the opposite - a lighter perimeter, after the way the cover's
+        // edge scatters light in the reference photographs. Worse. On a dark
+        // frame it draws a white frame around the game, and unlike the smudge
+        // it is on screen at every setting because it follows the picture's own
+        // border.
+        //
+        // What both attempts share is a bright REGION, and on a panel this
+        // small any bright region is a shape the eye tries to read as part of
+        // the game. So there is none. The light level is even, the ambient
+        // slider moves it as a whole, and the only spatial term left is the
+        // bezel's mild shading at the very edge.
+        float glare = clamp(uPanelGlare, 0.0, 1.0);
+        float L = clamp(0.10 + 0.38 * glare, 0.0, 1.0);
+
+        // Black rises with the light instead of staying at zero: it is the
+        // front polariser's own reflection. This is why a Game Boy in sunlight
+        // washes out and one in a dim room has shadows you cannot read into.
+        lin = max(lin, vec3(0.075 * pow(L, 1.5)));
+        // ...and the curve flattens as the room brightens.
+        lin = pow(lin, vec3(max(1.0 - 0.45 * pow(L, 1.2), 0.55)));
+
+        // The panel's own cast. The DMG's swamp green is already in the ramp,
+        // so what is left there is the reflector; the GBC's polariser is faintly
+        // green-yellow.
+        lin *= mix(vec3(1.0), gbc ? vec3(0.985, 1.0, 0.955) : vec3(0.97, 1.0, 0.94), L);
+
+        // THE LEVEL, and leaving it out was the first version's real mistake.
+        //
+        // Everything above keys off L - the black lift, the tone curve, the
+        // cast - but the picture was still being painted at full display
+        // brightness, so the panel came out as bright as an emissive screen at
+        // every setting. Turning the light down changed the contrast and not
+        // the brightness, which is exactly backwards: a reflective panel
+        // returns a FRACTION of what falls on it, and even in sunlight that
+        // fraction is far under what a backlit display puts out. That gap is
+        // most of why a Game Boy looks like a Game Boy.
+        //
+        // Applied last so nothing downstream undoes it - in particular the tone
+        // curve above has an exponent below 1, which would pull a scaled value
+        // straight back up.
+        //
+        // The bottom of the range is deliberately not physical. A dark room
+        // really does make a Game Boy unreadable; an app whose slider bottoms
+        // out at black is broken, not accurate. So the range runs from "dim
+        // room, still legible" to roughly what a backlit screen shows.
+        lin *= mix(0.26, 0.80, glare);
+
+        // ...and a COLOUR reflective panel is dimmer again, because every
+        // photon crosses the filter array twice and each filter throws away
+        // roughly two thirds of what hits it. This is why a GBC is famously
+        // harder to see than a DMG and why Nintendo shipped a front-lit model
+        // two years later. Without it the GBC came out brighter than the GB at
+        // the same setting, which is backwards.
+        if (gbc) lin *= 0.80;
+
+        // 5. The bezel's shading, and nothing else.
+        //
+        // There is no additive specular term any more. Light bounced off the
+        // front surface is real, but it can only be drawn as a bright region
+        // somewhere, and that is the thing the device rejected twice. Its
+        // absence costs the picture nothing anyone misses; the black lift above
+        // already carries what the front surface does to the black level, which
+        // is the part that actually makes a reflective panel look reflective.
+        //
+        // A recessed panel is shaded by its own frame. Kept mild - this is the
+        // one spatial variation left, so it has to stay well under the
+        // threshold where it becomes a shape of its own.
+        vec2 vig = (uv - 0.5) * 2.0;
+        lin *= 1.0 - 0.10 * dot(vig, vig) * glare;
+
+        resultColor = pow(max(lin, vec3(0.0)), vec3(1.0 / 2.2));
+    } else if (uScanlineIntensity > 0.001 || uMaskStrength > 0.001) {
         vec3 linear = pow(max(resultColor, vec3(0.0)), vec3(2.2));
 
         // Scanlines belong to the SOURCE raster: one scanline per game line.
@@ -644,52 +913,112 @@ void main() {
         // static change in coarseness is easier to live with than a moving
         // colour cycle.
         if (uMaskStrength > 0.001) {
-            float dark = 1.0 - uMaskStrength;
-            float light = 1.0 + uMaskStrength * 0.6;
+            float s = uMaskStrength;
 
-            // Output pixels per game pixel. Integer by construction (section 3
-            // of AGENT.md), so a screen pixel never straddles two game pixels.
-            float k = max(uOutputRect.z / max(uNativeRes.x, 1.0), 1.0);
-            float w = min(1.0 / k, 1.0);
+            // The mask is built on the SCREEN PIXEL grid, not by area weighting
+            // a continuous pattern - and that is the whole fix for the moire.
+            //
+            // WHAT THE OLD ONE DID. Three stripes filling the triad edge to
+            // edge, R|G|B with nothing between them, area weighted. Measured on
+            // the device at k=5 it was exact: period 5, phase locked, zero
+            // drift over 500 columns, channels balanced. The geometry was never
+            // wrong. What was wrong is that summed across the three channels it
+            // is a CONSTANT - the mask modulated colour and nothing else - and
+            // colour is the component neither the eye nor an RGB-striped panel
+            // can resolve at a stripe width of one to two pixels. All it can do
+            // there is beat.
+            //
+            // Worst exactly where the report came from: k=6 (Game Boy and Game
+            // Boy Color on this screen) is a multiple of three, so every screen
+            // pixel lands wholly inside one stripe and the picture becomes pure
+            // saturated R, G and B columns with NO luminance structure at all.
+            //
+            // WHAT IT DOES NOW. k is a whole number by construction (section 3),
+            // so each column inside a game pixel is unambiguously one phosphor
+            // or a guard between two - there is nothing to area-weight and
+            // nothing to alias. The guards give the mask a luminance component,
+            // which is what the eye can actually resolve and what makes it read
+            // as a grille rather than as colour noise.
+            float k = max(floor(uOutputRect.z / max(uNativeRes.x, 1.0) + 0.5), 1.0);
 
             vec2 g = uv * uNativeRes;
-            float gx = fract(g.x);
-            float gy = fract(g.y);
+            float jy = floor(fract(g.y) * k);
 
-            // Horizontal offset of this triad row. Both shifts are half a
-            // triad, which is what makes the geometry staggered rather than
-            // striped.
+            // Half a triad, in whole columns, so the stagger cannot land
+            // between two pixels and blur itself away.
+            float halfTriad = floor(k * 0.5 + 0.5);
             float shift = 0.0;
             if (uMaskType == 2) {
-                shift = fract(floor(g.y) * 0.5) < 0.5 ? 0.0 : 0.5;
+                shift = mod(floor(g.y), 2.0) < 0.5 ? 0.0 : halfTriad;
             } else if (uMaskType == 3) {
                 // Slot: two game rows per triad row, sheared each row.
-                shift = fract(floor(g.y * 0.5) * 0.5) < 0.5 ? 0.0 : 0.5;
+                shift = mod(floor(g.y * 0.5), 2.0) < 0.5 ? 0.0 : halfTriad;
             }
+            float j = mod(floor(fract(g.x) * k) + shift, k);
 
-            float x0 = fract(gx - 0.5 * w + shift);
-            vec3 cov = vec3(bandCover(x0, w, 0.0, 1.0 / 3.0),
-                            bandCover(x0, w, 1.0 / 3.0, 2.0 / 3.0),
-                            bandCover(x0, w, 2.0 / 3.0, 1.0));
-            // dark + (light - dark) * coverage, i.e. the coverage-weighted
-            // average of the hard mask. A screen pixel wholly inside one
-            // phosphor gets exactly the old light/dark pair; one that spans a
-            // whole triad (k < 3, where no triad can be resolved) gets a flat
-            // dim with no colour, which is the honest answer rather than an
-            // aliased guess. Summed over a game pixel every channel receives
-            // k/3 lit samples, so the triad is energy neutral for any k.
-            vec3 mask = mix(vec3(dark), vec3(light), cov);
+            // Stripe boundaries and how many of each stripe's columns are lit.
+            // One guard per stripe wherever there is room for one; below k=4
+            // there is not, and the mask degrades to pure colour - which is the
+            // honest answer rather than an invented gap.
+            float b1 = floor(k / 3.0 + 0.5);
+            float b2 = floor(2.0 * k / 3.0 + 0.5);
+            float litN = max(1.0, b1 - 1.0);
+
+            float c = (j < b1) ? 0.0 : ((j < b2) ? 1.0 : 2.0);
+            float start = (j < b1) ? 0.0 : ((j < b2) ? b1 : b2);
+            float lit = ((j - start) < litN) ? 1.0 : 0.0;
+
+            // EVERY channel gets exactly litN of the k columns, whatever k is,
+            // so the three are balanced by construction rather than by
+            // measurement - that is the property whose loss section 3 records
+            // as a colour crawl.
+            vec3 own = lit * vec3(c < 0.5 ? 1.0 : 0.0,
+                                  (c > 0.5 && c < 1.5) ? 1.0 : 0.0,
+                                  c > 1.5 ? 1.0 : 0.0);
+            // Both selectors have the same mean, so this dial moves the mask
+            // between colour and brightness without touching its energy. Kept
+            // low on purpose: the colour is what beats, and past about a fifth
+            // it stops being a tint and starts being the artefact again.
+            const float CHROMA = 0.18;
+            vec3 sel = mix(vec3(lit), own * 3.0, CHROMA);
+
+            // Energy conserving EXACTLY, rather than approximately.
+            //
+            // The old pair was dark = 1-s, light = 1+0.6s, whose mean over a
+            // triad is 1 - 0.467s: the mask dimmed the picture by up to 47%,
+            // measured at 25% on the device. AGENT.md's own rule for a mask
+            // asks for a mean of 1 and this is now solved for rather than
+            // approached.
+            float duty = 3.0 * litN / k;
+            float dark = 1.0 - s;
+            float light = 1.0 + s * (1.0 / duty - 1.0);
+            vec3 mask = dark + (light - dark) * sel;
 
             if (uMaskType == 2) {
-                // Half of each game row lit, half dark - the vertical half of
-                // a shadow mask, area weighted for the same reason as above.
-                // A fixed screen-row period would beat against odd k exactly
-                // like the triad did, as a brightness banding instead of a
-                // colour one.
-                float lit = bandCover(fract(gy - 0.5 * w), w, 0.0, 0.5);
-                mask *= mix(dark, light, lit);
+                // The vertical half of a shadow mask: whole lit rows and whole
+                // dark ones, on the same pixel grid and for the same reason.
+                // Its own pair is mean-1 too, so the two factors multiply to a
+                // mean of 1 instead of compounding a dimming.
+                //
+                // SHALLOWER than the horizontal one, deliberately. A shadow
+                // mask hides five sixths of the glass, and conserving that
+                // exactly on both axes needs a six-fold boost on what is left,
+                // which clips anything above a third of white. Keeping the mean
+                // at 1 while taking less depth vertically is the half of the
+                // trade that costs the least: the eye reads the triad, not the
+                // row pitch.
+                float sy = s * 0.4;
+                float litRows = max(1.0, floor(k * 0.5 + 0.5));
+                mask *= (jy < litRows) ? (1.0 + sy * (k / litRows - 1.0))
+                                       : (1.0 - sy);
             }
-            linear *= mask;
+
+            // Below three columns per game pixel there is no triad to draw and
+            // no guard to put between one. The old area-weighted version
+            // degraded to a flat dim here, which is a brightness change wearing
+            // a mask's name; drawing nothing is the honest answer, and the
+            // control says so by having no effect.
+            linear *= (k >= 2.5) ? mask : vec3(1.0);
         }
 
         resultColor = pow(max(linear, vec3(0.0)), vec3(1.0 / 2.2));
@@ -721,6 +1050,70 @@ void main() {
     // Same texel-centre mapping as the composite pass - see sampleSource().
     vec2 pos = clamp(uv * uSourceRect.zw, vec2(0.5), uSourceRect.zw - vec2(0.5));
     fragColor = vec4(texture(uExternalTex, (uSourceRect.xy + pos) / uCaptureSize).rgb, 1.0);
+}
+)glsl";
+
+// Panel lag pass: the same native-res extract as above, blended with what the
+// panel was showing a frame ago.
+//
+// This is motion blur, and everywhere else in this pipeline motion blur is a
+// bug - the comment on the depth average says so in as many words. The
+// difference is what it is a model OF. There, blending two pictures was
+// smearing an upscaler's output to hide noise. Here the liquid crystal really
+// does take time to turn, and on a Game Boy it takes a comically long time; the
+// trail behind a moving sprite is not an artefact of the emulation, it is the
+// single most recognisable thing about playing one.
+//
+// Asymmetric on purpose, and this is the whole difference between "Game Boy
+// ghosting" and "somebody switched on motion blur". A twisted-nematic cell is
+// driven dark and RELAXES light, so going brighter is much slower than going
+// darker. What that produces is a dark trail lagging behind a moving object
+// and almost none in front of it - which is exactly what the hardware looks
+// like, and what a symmetric blend never reproduces no matter how it is tuned.
+static const char* GHOST_FRAG_SRC = R"glsl(#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision highp float;
+
+out vec4 fragColor;
+
+uniform samplerExternalOES uExternalTex;
+uniform sampler2D uPrevTex;
+uniform vec2 uCaptureSize;
+uniform vec4 uSourceRect;
+uniform vec2 uNativeRes;
+uniform float uRise;   // per-frame step towards a BRIGHTER value (the slow way)
+uniform float uFall;   // ...and towards a darker one
+uniform int uReset;    // 1 = no usable history, take the frame as it is
+
+void main() {
+    vec2 uv = gl_FragCoord.xy / uNativeRes;
+    // Same texel-centre mapping as the composite pass - see sampleSource().
+    vec2 pos = clamp(uv * uSourceRect.zw, vec2(0.5), uSourceRect.zw - vec2(0.5));
+    vec3 src = texture(uExternalTex, (uSourceRect.xy + pos) / uCaptureSize).rgb;
+
+    if (uReset != 0) {
+        fragColor = vec4(src, 1.0);
+        return;
+    }
+
+    vec3 prev = texture(uPrevTex, uv).rgb;
+    vec3 d = src - prev;
+    vec3 rate = mix(vec3(uFall), vec3(uRise), step(vec3(0.0), d));
+    vec3 next = prev + d * rate;
+
+    // Snap when the STEP - not the remaining distance - is too small to record.
+    //
+    // The history is RGBA8, so a move of less than half a level rounds to
+    // nothing and the trail freezes short of its destination: a faint permanent
+    // smear over everything that ever moved, which is the failure this kind of
+    // accumulator is famous for. Testing the distance instead of the step is
+    // the trap, because how far a fixed distance moves depends on the rate:
+    // at the slowest setting a step of 0.099 stalls five levels out, well
+    // outside any constant threshold that is not itself visible.
+    //
+    // Costs the last half-percent of the fade, which resolves in one frame
+    // rather than asymptotically, and buys exact convergence at every rate.
+    fragColor = vec4(mix(next, src, step(abs(d) * rate, vec3(0.6 / 255.0))), 1.0);
 }
 )glsl";
 
@@ -912,6 +1305,10 @@ void GlRenderer::initGLResources() {
         uni_.baseTex     = glGetUniformLocation(oesPassProgram_, "uBaseTex");
         uni_.useNeuralY  = glGetUniformLocation(oesPassProgram_, "uUseNeuralY");
         uni_.pixelEdge   = glGetUniformLocation(oesPassProgram_, "uPixelEdge");
+        uni_.panelLightDir = glGetUniformLocation(oesPassProgram_, "uPanelLightDir");
+        uni_.panelGlare  = glGetUniformLocation(oesPassProgram_, "uPanelGlare");
+        uni_.ghostTex    = glGetUniformLocation(oesPassProgram_, "uGhostTex");
+        uni_.useGhost    = glGetUniformLocation(oesPassProgram_, "uUseGhost");
     }
 
     yExtractProgram_ = createProgram(VERTEX_SHADER_SRC, Y_EXTRACT_FRAG_SRC);
@@ -922,6 +1319,23 @@ void GlRenderer::initGLResources() {
         yUni_.captureSize = glGetUniformLocation(yExtractProgram_, "uCaptureSize");
         yUni_.sourceRect  = glGetUniformLocation(yExtractProgram_, "uSourceRect");
         yUni_.nativeRes   = glGetUniformLocation(yExtractProgram_, "uNativeRes");
+    }
+
+    ghostProgram_ = createProgram(VERTEX_SHADER_SRC, GHOST_FRAG_SRC);
+    if (ghostProgram_ == 0) {
+        // The panel still draws, just without its lag - which is the right
+        // degradation: the grid and the reflection are the look, the trails are
+        // the flourish.
+        ALOGE("Failed to create the panel lag program - ghosting disabled.");
+    } else {
+        gUni_.externalTex = glGetUniformLocation(ghostProgram_, "uExternalTex");
+        gUni_.prevTex     = glGetUniformLocation(ghostProgram_, "uPrevTex");
+        gUni_.captureSize = glGetUniformLocation(ghostProgram_, "uCaptureSize");
+        gUni_.sourceRect  = glGetUniformLocation(ghostProgram_, "uSourceRect");
+        gUni_.nativeRes   = glGetUniformLocation(ghostProgram_, "uNativeRes");
+        gUni_.rise        = glGetUniformLocation(ghostProgram_, "uRise");
+        gUni_.fall        = glGetUniformLocation(ghostProgram_, "uFall");
+        gUni_.reset       = glGetUniformLocation(ghostProgram_, "uReset");
     }
 
     glGenFramebuffers(1, &aiFbo_);
@@ -947,8 +1361,17 @@ void GlRenderer::setGeometry(const RectI& source, const RectI& output, bool show
 }
 
 void GlRenderer::setMaskType(int type) {
+    // Switching between a CRT and a panel changes what the history means, so
+    // it is dropped rather than carried across.
+    if ((maskType_ >= 4) != (type >= 4)) ghostValid_ = false;
     maskType_ = type;
-    ALOGI("CRT mask type = %d", type);
+    ALOGI("Mask/panel type = %d", type);
+}
+
+void GlRenderer::setPanel(float glare, float ghost) {
+    panelGlare_ = glare;
+    panelGhost_ = ghost;
+    ALOGI("Panel: glare=%.2f ghost=%.2f", glare, ghost);
 }
 
 void GlRenderer::setPixelEdgeEnabled(bool enabled) {
@@ -1333,6 +1756,108 @@ void GlRenderer::resetAiTimings() {
     stats_.aiCpuMs = 0.0f;
 }
 
+bool GlRenderer::ensureGhostTextures() {
+    const int w = consoleNativeWidth_;
+    const int h = consoleNativeHeight_;
+    if (w <= 0 || h <= 0) return false;
+    if (ghostTex_[0] != 0 && ghostW_ == w && ghostH_ == h) return true;
+
+    if (ghostTex_[0] != 0) glDeleteTextures(2, ghostTex_);
+    ghostW_ = w;
+    ghostH_ = h;
+    ghostValid_ = false;
+
+    // RGBA8 for the same reason baseTex_ is: it is the one colour-renderable
+    // format whose glReadPixels path is not driver dependent, and the AI
+    // readback consumes this texture directly when the lag is on.
+    glGenTextures(2, ghostTex_);
+    for (GLuint tex : ghostTex_) {
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        // NEAREST on purpose. This texture is addressed at exactly one texel
+        // per game pixel by both readers, and a linear filter here would blend
+        // neighbouring game pixels into the history - a spatial blur that
+        // compounds every frame and ends as a permanently soft picture, which
+        // looks like the lag being far stronger than it was asked to be.
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+    ALOGI("Panel lag buffers: %dx%d", w, h);
+    return true;
+}
+
+/**
+ * One step of the panel's response, into the buffer that is not being read.
+ *
+ * Returns the texture holding the current panel state, or 0 if the lag could
+ * not run - in which case the caller samples the frame directly and the panel
+ * simply has no trails.
+ */
+GLuint GlRenderer::runGhostPass(GLuint externalTexId, int frameWidth, int frameHeight) {
+    if (ghostProgram_ == 0 || aiFbo_ == 0) return 0;
+    if (!ensureGhostTextures()) return 0;
+
+    const int w = ghostW_;
+    const int h = ghostH_;
+    const int dst = 1 - ghostIndex_;
+
+    // Milliseconds since the last step. Clamped at both ends: a stall would
+    // otherwise resolve the whole trail in one frame (harmless but a visible
+    // snap), and a zero interval would divide by nothing.
+    const auto now = std::chrono::steady_clock::now();
+    float dtMs = 16.7f;
+    if (ghostValid_ && ghostLast_.time_since_epoch().count() != 0) {
+        dtMs = std::chrono::duration<float, std::milli>(now - ghostLast_).count();
+        dtMs = std::max(1.0f, std::min(60.0f, dtMs));
+    }
+    ghostLast_ = now;
+
+    // Time constants, not per-frame fractions.
+    //
+    // The exponent spends the slider's travel where a trail is visible but the
+    // picture is still readable. A linear map put everything interesting in the
+    // top fifth; a square left the bottom quarter below one frame, i.e. inert.
+    // At 1.5 the quarter mark is already 20ms, which is a frame and a bit.
+    const float g = std::max(0.0f, std::min(1.0f, panelGhost_));
+    const float tauRise = 160.0f * std::pow(g, 1.5f);
+    const float tauFall = tauRise * 0.30f;
+    const float rise = tauRise > 0.5f ? 1.0f - std::exp(-dtMs / tauRise) : 1.0f;
+    const float fall = tauFall > 0.5f ? 1.0f - std::exp(-dtMs / tauFall) : 1.0f;
+
+    glBindFramebuffer(GL_FRAMEBUFFER, aiFbo_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, ghostTex_[dst], 0);
+    glViewport(0, 0, w, h);
+    glUseProgram(ghostProgram_);
+    glUniform2f(gUni_.captureSize, (float)frameWidth, (float)frameHeight);
+    glUniform4f(gUni_.sourceRect, (float)sourceRect_.x, (float)sourceRect_.y,
+                (float)sourceRect_.w, (float)sourceRect_.h);
+    glUniform2f(gUni_.nativeRes, (float)w, (float)h);
+    glUniform1f(gUni_.rise, rise);
+    glUniform1f(gUni_.fall, fall);
+    glUniform1i(gUni_.reset, ghostValid_ ? 0 : 1);
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_EXTERNAL_OES, externalTexId);
+    glUniform1i(gUni_.externalTex, 0);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, ghostTex_[ghostIndex_]);
+    glUniform1i(gUni_.prevTex, 1);
+    glActiveTexture(GL_TEXTURE0);
+
+    glBindVertexArray(quadVao_);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glBindVertexArray(0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    ghostIndex_ = dst;
+    ghostValid_ = true;
+    return ghostTex_[dst];
+}
+
 bool GlRenderer::ensureAiTextures() {
     const int w = consoleNativeWidth_;
     const int h = consoleNativeHeight_;
@@ -1618,22 +2143,41 @@ bool GlRenderer::runEspcnPass(GLuint externalTexId, int frameWidth, int frameHei
         const int target = 1 - aiDisplayIndex_;
 
         glBindFramebuffer(GL_FRAMEBUFFER, aiFbo_);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                               GL_TEXTURE_2D, baseTex_[target], 0);
-        glViewport(0, 0, w, h);
-        glUseProgram(yExtractProgram_);
-        glUniform2f(yUni_.captureSize, (float)frameWidth, (float)frameHeight);
-        glUniform4f(yUni_.sourceRect, (float)sourceRect_.x, (float)sourceRect_.y,
-                    (float)sourceRect_.w, (float)sourceRect_.h);
-        glUniform2f(yUni_.nativeRes, (float)w, (float)h);
 
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_EXTERNAL_OES, externalTexId);
-        glUniform1i(yUni_.externalTex, 0);
+        // With the panel's lag running, the network must see the LAGGED frame,
+        // not the emulator's. Its luminance and the base texture's chroma are
+        // composited together, so a sharp reconstruction over a trailing base
+        // would put the trail in the colour only - a moving sprite dragging a
+        // coloured smear behind a crisp copy of itself. The lag pass has
+        // already produced exactly this frame at exactly this size, so it is
+        // copied rather than re-extracted.
+        const bool fromGhost = ghostActive() && ghostValid_ &&
+                               ghostTex_[ghostIndex_] != 0 &&
+                               ghostW_ == w && ghostH_ == h;
+        if (fromGhost) {
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                   GL_TEXTURE_2D, ghostTex_[ghostIndex_], 0);
+            glBindTexture(GL_TEXTURE_2D, baseTex_[target]);
+            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+            glBindTexture(GL_TEXTURE_2D, 0);
+        } else {
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                   GL_TEXTURE_2D, baseTex_[target], 0);
+            glViewport(0, 0, w, h);
+            glUseProgram(yExtractProgram_);
+            glUniform2f(yUni_.captureSize, (float)frameWidth, (float)frameHeight);
+            glUniform4f(yUni_.sourceRect, (float)sourceRect_.x, (float)sourceRect_.y,
+                        (float)sourceRect_.w, (float)sourceRect_.h);
+            glUniform2f(yUni_.nativeRes, (float)w, (float)h);
 
-        glBindVertexArray(quadVao_);
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-        glBindVertexArray(0);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_EXTERNAL_OES, externalTexId);
+            glUniform1i(yUni_.externalTex, 0);
+
+            glBindVertexArray(quadVao_);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+            glBindVertexArray(0);
+        }
 
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, readbackBuffer_.data());
@@ -2090,6 +2634,10 @@ void GlRenderer::setPaused(bool paused) {
     if (paused_ == paused) return;
     paused_ = paused;
     pausedFrameDrawn_ = false;
+    // However long the pause lasted, the panel settled during it. Resuming
+    // into a blend with the frame from before would drag a ghost of the last
+    // thing on screen across the first second of play.
+    ghostValid_ = false;
     ALOGI("Renderer %s", paused ? "paused (target app not in foreground)" : "resumed");
 }
 
@@ -2194,6 +2742,14 @@ bool GlRenderer::renderFrame(GLuint externalTexId, int frameWidth, int frameHeig
     }
 
     auto renderStartTime = std::chrono::high_resolution_clock::now();
+
+    // The panel's response, BEFORE everything that reads the frame. Both the
+    // network and the composite go through the texture it produces, which is
+    // what keeps the trails from existing in one path and not the other.
+    GLuint ghostTex = ghostActive()
+        ? runGhostPass(externalTexId, frameWidth, frameHeight)
+        : 0;
+    if (ghostTex == 0) ghostValid_ = false;
 
     // NCNN ESPCN luminance reconstruction; falls back to the GPU shader
     // upscaler whenever the model is missing or inference fails.
@@ -2337,6 +2893,17 @@ bool GlRenderer::renderFrame(GLuint externalTexId, int frameWidth, int frameHeig
     glUniform1f(uni_.scanline, scanlineIntensity_);
     glUniform1f(uni_.lcdGrid, lcdGridIntensity_);
     glUniform1i(uni_.maskType, maskType_);
+    // Light from above and slightly to the left, so the per-pixel shadows fall
+    // down and to the right - the direction a screen held in front of you is
+    // lit from, and the one the eye reads as "raised".
+    //
+    // Fixed for now. The handheld has an accelerometer and no gyro, so leaning
+    // this with gravity is a few lines away, and it is the ONE part of the
+    // panel that would be right to move: the shadow belongs to the light, not
+    // to the machine's own frame the way the rim does.
+    glUniform2f(uni_.panelLightDir, -0.7071f, -0.7071f);
+    glUniform1f(uni_.panelGlare, panelGlare_);
+    glUniform1i(uni_.useGhost, ghostTex != 0 ? 1 : 0);
     glUniform1i(uni_.showGuide, showSourceGuide_ ? 1 : 0);
 
     glUniform1i(uni_.useNeuralY, useNeuralY ? 1 : 0);
@@ -2371,6 +2938,10 @@ bool GlRenderer::renderFrame(GLuint externalTexId, int frameWidth, int frameHeig
     glActiveTexture(GL_TEXTURE5);
     glBindTexture(GL_TEXTURE_2D, depthWideTex_);
     glUniform1i(uni_.depthWideTex, 5);
+
+    glActiveTexture(GL_TEXTURE6);
+    glBindTexture(GL_TEXTURE_2D, ghostTex);
+    glUniform1i(uni_.ghostTex, 6);
     glActiveTexture(GL_TEXTURE0);
 
     glBindVertexArray(quadVao_);
@@ -2428,6 +2999,18 @@ void GlRenderer::release() {
         if (yExtractProgram_ != 0) {
             glDeleteProgram(yExtractProgram_);
             yExtractProgram_ = 0;
+        }
+        if (ghostProgram_ != 0) {
+            glDeleteProgram(ghostProgram_);
+            ghostProgram_ = 0;
+        }
+        if (ghostTex_[0] != 0) {
+            glDeleteTextures(2, ghostTex_);
+            ghostTex_[0] = 0;
+            ghostTex_[1] = 0;
+            ghostW_ = 0;
+            ghostH_ = 0;
+            ghostValid_ = false;
         }
         if (aiFbo_ != 0) {
             glDeleteFramebuffers(1, &aiFbo_);
