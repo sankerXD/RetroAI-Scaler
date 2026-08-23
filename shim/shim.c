@@ -1158,7 +1158,13 @@ static void note_state_event(const char *name)
     uint64_t now;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     now = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
-    if (last_ns != 0 && now - last_ns < 900000000ull) {
+    /* 150ms, not the 900ms this started at. Both numbers suppress rewind
+     * equally well - that stream arrives at frame cadence, one call every
+     * ~16ms - but 900ms also swallows things a person genuinely did: saving
+     * and then immediately reloading to retry a jump is two deliberate presses
+     * well inside a second, and the second one would have gone unreported. The
+     * threshold only has to be longer than a frame, so it should be. */
+    if (last_ns != 0 && now - last_ns < 150000000ull) {
         last_ns = now;   /* keep sliding, so a continuous stream stays silent */
         return;
     }

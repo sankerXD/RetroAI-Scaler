@@ -175,6 +175,28 @@ val buildShim = tasks.register<Exec>("buildShim") {
 // reports exactly that once the task declares its outputs.
 android.sourceSets["main"].assets.srcDir(buildShim)
 
+/*
+ * And an explicit hook onto preBuild, because srcDir(taskProvider) DID NOT
+ * carry the dependency.
+ *
+ * That is not a theory. With the source set wired to the task and the old
+ * dependsOn removed, a real content change to shim.c produced:
+ *
+ *     > Task :app:mergeDebugAssets UP-TO-DATE
+ *     BUILD SUCCESSFUL
+ *
+ * buildShim never entered the graph at all, so nothing rebuilt and the APK
+ * kept the previous binary. Declaring the task as an asset source is enough
+ * for Gradle to WARN that a consumer reads an undeclared output, but not
+ * enough to make anything actually run it.
+ *
+ * preBuild is the one node every Android task path goes through, so hanging it
+ * there cannot be routed around by whichever consumer AGP adds next - which is
+ * exactly how the merge*Assets hook failed. It stays cheap because the task
+ * declares its inputs and outputs: unchanged shim sources skip it.
+ */
+tasks.named("preBuild") { dependsOn(buildShim) }
+
 dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")

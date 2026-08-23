@@ -1914,6 +1914,19 @@ avc: granted { execute } for path=".../cores/vbam_libretro_android.so"
 
 **构建**：`shim/` 是独立目录、自有 CMakeLists、`shim/build.sh` 一键出二进制。**纯 C，只链 `log`**；万一非 C++ 不可，必须 `-static-libstdc++`——**RA 进程里没有我们的 `libc++_shared.so`**。仅 `arm64-v8a`，`ANDROID_PLATFORM=android-26`。**`shim/` 绝不能挂进 app 的 CMakeLists**，否则产物会进 APK。`libretro.h` 随目录 vendor 并注明出处。
 
+> **shim 进 APK 这一步，必须挂在 `preBuild` 上。**（2026-08-23）`buildShim` 往 `generated/shimAssets` 里写，起初既没声明 `outputs` 也没声明 `inputs`，唯一的连线是 `merge*Assets` 上的一个 `dependsOn`——**不够**：改完 `shim.c` 跑 `assembleDebug`，`mergeDebugAssets` 报 UP-TO-DATE，任务没跑，APK 里装的是上一版二进制。
+>
+> 补上 `inputs`/`outputs`、并把源集改成 `assets.srcDir(buildShim)`（用任务而不是路径）之后，**依然没跑**：
+>
+> ```
+> > Task :app:mergeDebugAssets UP-TO-DATE
+> BUILD SUCCESSFUL
+> ```
+>
+> 把任务声明成资源来源，只够让 Gradle **警告**"有消费者读了未声明的产物"，不足以让任何人真去执行它。所以现在直接挂 `preBuild`——那是所有 Android 任务路径都要经过的节点，下一个消费者不管是谁都绕不开，而 `merge*Assets` 那个钩子恰恰就是被绕开的。
+>
+> **这是构建 bug 里最坏的一种形状**：什么都不报错，APK 签得好好的、装得上、跑得动，里面的 shim 落后一版——于是你在拿一个不含该改动的二进制，测那个改动。查的时候认准一件事：**比对 APK 里的 `assets/shim/*.so` 和 `build-shim/` 下的字节数**，别信"构建成功"。
+
 **法务边界**：运行时 `dlopen`、不复制 RA 任何代码，两边因此仍是可分离的。**拒绝任何重打包 RA 的方案进主线**——那一步会把"分离"变成"衍生"，而且原本就没有必要。
 
 > 本项目 **2026-08-22 起是 GPL-3.0**（此前是 MIT）。这条边界的意义因此变了：它不再是"隔离两种不兼容的许可"，而是"不承担重分发 RA 的义务"。副作用是 slang-shaders 里那些 GPLv3 的着色器现在可以直接引用了（见 §9.3）。

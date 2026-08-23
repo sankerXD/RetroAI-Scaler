@@ -86,11 +86,22 @@ class ShimFrameService : Service() {
 
         /**
          * How long the overlay stands down so one of RetroArch's own messages
-         * can be read. RetroArch shows notifications for around two seconds;
-         * this is deliberately a little shorter, because the tail of a fading
-         * message is not worth the un-enhanced picture behind it.
+         * can be read.
+         *
+         * Measured from the wrong end, which is why the first value was too
+         * short. The signal is `retro_serialize` - the START of the work -
+         * while RetroArch posts its notification when the save TASK COMPLETES,
+         * after the state has been written out, and then leaves it up for about
+         * three seconds. So the window has to cover a delay of unknown length
+         * plus the whole of the message, not just the message: at 1.6s the
+         * overlay came back while the message was still on screen, and on a
+         * slower write it would have come back before the message appeared at
+         * all - which reads exactly like the event never fired.
+         *
+         * Erring long is the cheap direction. Too long costs a moment of
+         * un-enhanced picture after a save; too short costs the entire feature.
          */
-        const val OSD_REVEAL_MS = 1600L
+        const val OSD_REVEAL_MS = 3400L
 
         /**
          * Deadline until which RetroArch's own output should be visible, on
