@@ -1,26 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The collapsed header of a chip group.
-
-  Deliberately a filled row rather than bare text: it sits inside a section
-  block that is already filled, so without a surface of its own it reads as a
-  label and nobody discovers it is tappable. The pressed state is the only
-  affordance an overlay window gets - there is no hover and no cursor.
+  The collapsed header of a chip group. It sits inside a section block that is
+  already filled, so it needs a surface of its own or nobody discovers it is
+  tappable - and in an overlay window the pressed state is the only affordance
+  there is: no hover, no cursor.
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#2A3140" />
-            <corners android:radius="10dp" />
+            <solid android:color="@color/px_mute" />
+            <stroke
+                android:width="@dimen/px_stroke"
+                android:color="@color/px_ink" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#141821" />
-            <corners android:radius="10dp" />
+            <solid android:color="@color/px_canvas" />
             <stroke
-                android:width="1dp"
-                android:color="#252C39" />
+                android:width="@dimen/px_stroke"
+                android:color="@color/px_ink" />
         </shape>
     </item>
 </selector>

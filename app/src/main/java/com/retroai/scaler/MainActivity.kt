@@ -12,10 +12,11 @@ import android.transition.TransitionManager
 import android.util.DisplayMetrics
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
+import android.animation.TimeInterpolator
 import android.widget.ScrollView
 import java.io.File
 import java.io.IOException
+import kotlin.math.ceil
 import android.provider.Settings
 import android.widget.Button
 import android.widget.ImageView
@@ -55,6 +56,16 @@ class MainActivity : AppCompatActivity() {
         /** Which app version last wrote the staged core - see stageShimCore. */
         private const val KEY_STAGED_VERSION = "staged_shim_version"
 
+        /**
+         * How many frames the two on-screen movements are cut into.
+         *
+         * Small on purpose. design.md §6 asks for frame-stepped motion with no
+         * easing, and the number of frames is what separates "stepped" from
+         * "smooth, with judder": six is coarse enough to read as deliberate,
+         * where twelve just looks like a dropped frame.
+         */
+        private const val ENTRANCE_STEPS = 6
+        private const val FOLD_STEPS = 5
     }
 
     private lateinit var tvStatusText: TextView
@@ -82,6 +93,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusPulse: StatusPulseView
     private lateinit var tvStatusHint: TextView
     private lateinit var tvVersionPill: TextView
+    /** Drained along with the rest of the page when the engine is stopped. */
+    private lateinit var imgLogoMark: ImageView
+
+    /**
+     * Every surface that goes flat when the engine is off.
+     *
+     * design.md 1e desaturates the WHOLE screen so the orange CTA is the only
+     * live thing on it, and draining only the words does not do that: a column
+     * of cards still carrying full-contrast ink borders and hard shadows is a
+     * column of cards still asserting they are raised, which is most of the
+     * page's weight left switched on under a headline saying it is off.
+     */
+    private val drainableCards = intArrayOf(
+        R.id.cardSetup, R.id.cardSpecial, R.id.cardConsole,
+        R.id.cardPermissions, R.id.cardSettings
+    )
 
     /** Guards against a second check while one is in flight. */
     private var updateCheckRunning = false
@@ -319,6 +346,7 @@ class MainActivity : AppCompatActivity() {
         statusPulse = findViewById(R.id.statusPulse)
         tvStatusHint = findViewById(R.id.tvStatusHint)
         tvVersionPill = findViewById(R.id.tvVersionPill)
+        imgLogoMark = findViewById(R.id.imgLogoMark)
         tvVersionPill.text =
             getString(R.string.version_pill, UpdateChecker.installedVersion(this))
         updateLanguageLabel()
@@ -907,30 +935,49 @@ class MainActivity : AppCompatActivity() {
      * needs to know which core to configure before any menu has been opened.
      */
     /**
-     * Fades and lifts the cards in, once, on the first layout.
+     * Steps the cards in, once, on the first layout.
      *
      * Once, and only on first layout: the state refresh runs on a one-second
      * timer, and an entrance animation hung off it would leave the screen
      * breathing at the reader forever. It also has to be driven from the
      * scroll content's own children rather than a list of ids, or the next
      * card added to the layout silently misses it.
+     *
+     * WHOLE STEPS, AND NO FADE. This used to glide up under a decelerate curve
+     * while fading from transparent, which is the house style of every other
+     * Android app and the exact opposite of design.md §6 - nothing here eases,
+     * and nothing here changes opacity. Six positions with hard jumps between
+     * them is what a machine with no blending hardware could actually have
+     * done.
      */
     private fun animateContentIn() {
         val column = findViewById<ScrollView>(R.id.scrollContent)
             .getChildAt(0) as? ViewGroup ?: return
+        val travel = 8f * resources.displayMetrics.density * ENTRANCE_STEPS
         for (i in 0 until column.childCount) {
             val card = column.getChildAt(i)
             if (card.visibility != View.VISIBLE) continue
-            card.alpha = 0f
-            card.translationY = 24f
+            card.translationY = travel
             card.animate()
-                .alpha(1f)
                 .translationY(0f)
                 .setStartDelay(60L * i)
-                .setDuration(320L)
-                .setInterpolator(DecelerateInterpolator())
+                .setDuration(240L)
+                .setInterpolator(SteppedInterpolator(ENTRANCE_STEPS))
                 .start()
         }
+    }
+
+    /**
+     * Quantises a 0..1 animation to [steps] discrete values.
+     *
+     * `ceil` rather than `floor` so the last step lands exactly on 1 - a
+     * floored version stops one step short and leaves every card permanently
+     * offset by its own step size, which is the kind of bug that looks like a
+     * layout mistake rather than an animation one.
+     */
+    private class SteppedInterpolator(private val steps: Int) : TimeInterpolator {
+        override fun getInterpolation(input: Float): Float =
+            ceil(input * steps) / steps
     }
 
     private fun updateLanguageLabel() {
@@ -1149,27 +1196,61 @@ class MainActivity : AppCompatActivity() {
      *  button must be driven by the service's real state, not a local flag. */
     private fun updateServiceStateUi() {
         if (isServiceRunning) {
+            // RUNNING: the accent is spent on the state, so the button does
+            // not get it. design.md §2 allows exactly one orange element per
+            // screen, and on this screen the answer to "is it on" outranks the
+            // control that turns it off - which should not be inviting a press
+            // anyway.
             tvStatusText.text = getString(R.string.status_service_running)
-            tvStatusText.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
+            tvStatusText.setTextColor(ContextCompat.getColor(this, R.color.px_primary))
             tvStatusHint.setText(R.string.status_hint_running)
-            tvStatusHint.setTextColor(ContextCompat.getColor(this, R.color.accent_green_dim))
+            tvStatusHint.setTextColor(ContextCompat.getColor(this, R.color.px_body))
+            tvDeviceInfo.setTextColor(ContextCompat.getColor(this, R.color.px_body_mid))
+            imgLogoMark.setImageResource(R.drawable.ic_logo_mark)
+            setPageDrained(false)
             btnToggleService.text = getString(R.string.btn_stop_service)
             btnToggleService.setBackgroundResource(R.drawable.bg_btn_secondary)
-            btnToggleService.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
-            // A cyan glow under a card-coloured button reads as the button
-            // still being the accent one, which is the state it is not in.
-            tintButtonShadow(R.color.text_secondary)
         } else {
+            // STOPPED: the whole screen drains and the orange moves to the
+            // button, which is now the only live thing on it. The mark and the
+            // hardware line go with it - a full-contrast logo above a page
+            // that has gone quiet reads as the app still running.
             tvStatusText.text = getString(R.string.status_service_stopped)
-            tvStatusText.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            tvStatusText.setTextColor(ContextCompat.getColor(this, R.color.px_ink))
             tvStatusHint.setText(R.string.status_hint_stopped)
-            tvStatusHint.setTextColor(ContextCompat.getColor(this, R.color.text_label))
+            tvStatusHint.setTextColor(ContextCompat.getColor(this, R.color.px_body_mid))
+            tvDeviceInfo.setTextColor(ContextCompat.getColor(this, R.color.px_mute))
+            imgLogoMark.setImageResource(R.drawable.ic_logo_mark_muted)
+            setPageDrained(true)
             btnToggleService.text = getString(R.string.btn_start_service)
             btnToggleService.setBackgroundResource(R.drawable.bg_btn_primary)
-            btnToggleService.setTextColor(android.graphics.Color.BLACK)
-            tintButtonShadow(R.color.primary)
         }
+        btnToggleService.setTextColor(ContextCompat.getColor(this, R.color.px_canvas))
         statusPulse.active = isServiceRunning
+    }
+
+    /**
+     * Swaps every card and the header rule between the full-contrast set and
+     * the flat one.
+     *
+     * Backgrounds only - no alpha on the cards themselves. Fading them would
+     * take the text down with them and leave a page that is hard to read
+     * rather than one that is quiet, and design.md has no partial alpha in it
+     * anyway: "drained" here means a different set of colours, not the same
+     * colours at lower opacity.
+     *
+     * Both card backgrounds are padded the same, so nothing reflows when this
+     * runs - only the shadow and the border weight change.
+     */
+    private fun setPageDrained(drained: Boolean) {
+        val card = if (drained) R.drawable.bg_card_muted else R.drawable.bg_card_inner
+        for (id in drainableCards) {
+            findViewById<View>(id)?.setBackgroundResource(card)
+        }
+        findViewById<View>(R.id.headerDivider)?.setBackgroundResource(
+            if (drained) R.drawable.bg_divider_dashes_mute
+            else R.drawable.bg_divider_dashes
+        )
     }
 
     /**
@@ -1218,23 +1299,19 @@ class MainActivity : AppCompatActivity() {
                     TransitionManager.beginDelayedTransition(
                         column,
                         AutoTransition().apply {
-                            duration = 190L
-                            interpolator = DecelerateInterpolator()
+                            duration = 180L
+                            interpolator = SteppedInterpolator(FOLD_STEPS)
                         }
                     )
                 }
                 body.visibility = if (show) View.VISIBLE else View.GONE
                 chevron.animate().rotation(if (show) 0f else -90f)
-                    .setDuration(190L).setInterpolator(DecelerateInterpolator()).start()
+                    .setDuration(180L)
+                    .setInterpolator(SteppedInterpolator(FOLD_STEPS))
+                    .start()
                 prefs.edit().putBoolean("card_" + fold.key, show).apply()
             }
         }
-    }
-
-    private fun tintButtonShadow(colourRes: Int) {
-        val colour = ContextCompat.getColor(this, colourRes)
-        btnToggleService.outlineSpotShadowColor = colour
-        btnToggleService.outlineAmbientShadowColor = colour
     }
 
     private fun checkHardwareCapabilities() {

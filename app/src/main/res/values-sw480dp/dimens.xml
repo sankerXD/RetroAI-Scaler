@@ -1,0 +1,51 @@
+<resources>
+    <!--
+        Anything at least 480dp on its short side.
+
+        480 rather than the 600 this started at, because 600 missed the one
+        device that matters: the handheld is 1280x960 at density 320, which is
+        640x480dp - a hair under the threshold, so it was picking up the
+        compact set meant for a 360dp phone and drawing the design at
+        three-quarter size on a screen with room for all of it.
+
+        This bucket IS the mock's canvas. 640x480dp against a 960x640 drawing
+        is the same shape at two-thirds scale, so the spacing and type here are
+        the design's own proportions rather than a reduction of them.
+
+        The strokes deliberately do NOT appear in this file. They are already
+        at full weight in values/dimens.xml, and scaling them with the screen
+        would make the borders grow into slabs on exactly the device the design
+        was drawn for.
+    -->
+    <dimen name="px_shadow">5dp</dimen>
+    <dimen name="px_shadow_bold">6dp</dimen>
+
+    <dimen name="px_divider">10dp</dimen>
+
+    <dimen name="px_grid">16dp</dimen>
+    <dimen name="px_marquee">12dp</dimen>
+
+    <dimen name="px_page_pad_h">24dp</dimen>
+    <dimen name="px_page_pad_v">20dp</dimen>
+    <dimen name="px_card_pad">16dp</dimen>
+    <dimen name="px_gap">14dp</dimen>
+    <dimen name="px_gap_tight">8dp</dimen>
+
+    <dimen name="px_card_pad_end">22dp</dimen>
+    <dimen name="px_panel_inset_end">10dp</dimen>
+    <dimen name="px_press">4dp</dimen>
+
+    <dimen name="px_logo">56dp</dimen>
+    <dimen name="px_lamp">48dp</dimen>
+    <dimen name="px_fps_badge">92dp</dimen>
+    <dimen name="px_cta_height">64dp</dimen>
+    <dimen name="px_cta_max_width">440dp</dimen>
+    <dimen name="px_row_min">52dp</dimen>
+
+    <dimen name="px_text_wordmark">17sp</dimen>
+    <dimen name="px_text_display">28sp</dimen>
+    <dimen name="px_text_heading">19sp</dimen>
+    <dimen name="px_text_body">15sp</dimen>
+    <dimen name="px_text_meta">12sp</dimen>
+    <dimen name="px_text_micro">10sp</dimen>
+</resources>

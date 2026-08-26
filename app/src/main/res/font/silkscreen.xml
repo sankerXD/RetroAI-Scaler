@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Silkscreen, as a family rather than two loose files, so a bold label is
+  `textStyle="bold"` on the same fontFamily instead of a second resource that
+  every layout has to remember to name.
+-->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font
+        android:font="@font/silkscreen_regular"
+        android:fontStyle="normal"
+        android:fontWeight="400" />
+    <font
+        android:font="@font/silkscreen_bold"
+        android:fontStyle="normal"
+        android:fontWeight="700" />
+</font-family>

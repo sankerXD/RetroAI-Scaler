@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The same card with the engine stopped: no shadow, no fill, a mute outline.
+
+  design.md §5 desaturates the whole of screen 1e so the orange CTA is the only
+  live thing on it. A card that keeps its shadow while everything round it goes
+  flat is a card claiming to still be raised, which is exactly the emphasis
+  that screen is trying to remove.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/px_canvas" />
+    <stroke
+        android:width="@dimen/px_stroke_bold"
+        android:color="@color/px_mute" />
+</shape>

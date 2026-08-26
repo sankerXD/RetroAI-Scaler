@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/surface_hud" />
-    <corners android:radius="8dp" />
+<!-- The numbers strip. Inverted, because it is the one part of the overlay
+     that is a readout rather than a control. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/px_ink" />
 </shape>

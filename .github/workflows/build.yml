@@ -100,6 +100,26 @@ jobs:
           echo "keystore decoded, $(wc -c < "$RUNNER_TEMP/release.jks") bytes"
           echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
+      # The tag and versionName have to agree, and nothing else checks it.
+      #
+      # UpdateChecker asks GitHub for the latest release and compares its
+      # tag_name against the installed versionName. Tag v1.3.0 while
+      # build.gradle.kts still says 1.2.3 and every existing install is offered
+      # an update forever, because the version it reports never becomes the
+      # version the release announces. Both halves would build, sign, publish
+      # and report success.
+      - name: Check the tag matches versionName
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME#v}"
+          NAME=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          if [ "$TAG" != "$NAME" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match versionName ${NAME} - the in-app updater compares these two."
+            exit 1
+          fi
+          echo "tag and versionName agree on ${NAME}"
+
       # One step for both, keyed off whether the keystore was decoded. Gradle
       # refuses to assemble a release without all four variables (see
       # app/build.gradle.kts), so a tag build cannot silently fall back to the
@@ -112,12 +132,59 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          if [ -z "$VERSION" ]; then
+            echo "::error::could not read versionName from app/build.gradle.kts"
+            exit 1
+          fi
+
+          # The ABI is READ from the build file, not written out here.
+          #
+          # The APK is named after what is inside it, and the day a second
+          # architecture ships, a hardcoded "arm64" in this workflow becomes a
+          # filename that lies about its own contents - which is worse than the
+          # name it replaced, because it looks specific. abiFilters is the one
+          # place that decides, so it is the one place this reads.
+          #
+          # Mapped by name, one rule per ABI, rather than by stripping the
+          # suffixes off: "armeabi-v7a" with "-v8a" and "eabi" cut out of it
+          # comes back as "arm-v7a", so the clever version produces a correct
+          # answer for the one ABI shipping today and a mangled one for the
+          # first ABI added after it. Anything unmapped passes through as
+          # Android names it, which is wordy but never wrong.
+          #
+          # arm64-v8a -> arm64 · armeabi-v7a -> armv7 · x86_64 -> x86_64
+          ABI=$(sed -n 's/.*abiFilters\.addAll(setOf(\(.*\))).*/\1/p' app/build.gradle.kts \
+                | tr -d '" ' \
+                | sed 's/arm64-v8a/arm64/g; s/armeabi-v7a/armv7/g' \
+                | tr ',' '-')
+          if [ -z "$ABI" ]; then
+            echo "::error::could not read abiFilters from app/build.gradle.kts"
+            exit 1
+          fi
+
+          # Renamed off Gradle's output name, because that name is what a
+          # person ends up with in ~/Downloads. A release asset keeps whatever
+          # the file was called on disk, and three copies of "app-release.apk"
+          # say nothing about which build any of them is.
+          #
+          # Name_Version_Abi, underscore separated and no "v" - it sorts, it
+          # survives a URL without escaping, and it leaves room for a second
+          # platform to differ in exactly one field.
+          STEM="RetroAI-Scaler_${VERSION}_${ABI}"
+          mkdir -p dist
           if [ -n "${SIGNING_KEYSTORE_FILE:-}" ]; then
             ./gradlew assembleRelease --no-daemon --stacktrace
-            echo "APK_PATH=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+            mv app/build/outputs/apk/release/app-release.apk "dist/${STEM}.apk"
+            echo "APK_PATH=dist/${STEM}.apk" >> "$GITHUB_ENV"
           else
+            # Debug builds happen on every push, so they carry the commit too -
+            # without it two artifacts from the same version are
+            # indistinguishable, which is the problem this step exists to fix.
             ./gradlew assembleDebug --no-daemon --stacktrace
-            echo "APK_PATH=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+            mv app/build/outputs/apk/debug/app-debug.apk \
+               "dist/${STEM}_debug-${GITHUB_SHA::7}.apk"
+            echo "APK_PATH=dist/${STEM}_debug-${GITHUB_SHA::7}.apk" >> "$GITHUB_ENV"
           fi
 
       # always(), because a failed build must not leave the key on the runner.
@@ -127,8 +194,12 @@ jobs:
 
       - name: Name the artifact
         id: name
-        run: echo "name=retro-ai-scaler-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        run: echo "name=RetroAI-Scaler-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
+      # fail_on_unmatched_files on the release step below is the backstop for
+      # the rename: if the mv above ever stops producing the path this env var
+      # names, the tag must fail rather than publish a release with no APK on
+      # it.
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -137,10 +208,37 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Tagging v1.2.3 publishes a release with the signed APK attached.
+      # The release's own announcement comes from the TAG, not from this file.
+      #
+      # A body written here would be one release's announcement printed on
+      # every release after it. An annotated tag already carries exactly that
+      # text, written at the moment the decision to ship was made:
+      #
+      #   git tag -a v1.3.0 -m "..." && git push origin v1.3.0
+      #
+      # A lightweight tag has no message, in which case this comes back empty
+      # and the generated notes below stand alone - which is the old behaviour,
+      # so nothing here can fail a release for want of a message.
+      - name: Read the tag's message
+        if: startsWith(github.ref, 'refs/tags/v')
+        id: tag
+        run: |
+          set -euo pipefail
+          # checkout leaves the tag ref behind but not always the annotated
+          # object it points at, and %(contents) needs the object.
+          git fetch --no-tags --force origin "+${GITHUB_REF}:${GITHUB_REF}" || true
+          {
+            echo "body<<__TAG_BODY__"
+            git for-each-ref "${GITHUB_REF}" --format='%(contents)' || true
+            echo "__TAG_BODY__"
+          } >> "$GITHUB_OUTPUT"
+
+      # Tagging v1.3.0 publishes a release with the signed APK attached.
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.APK_PATH }}
+          body: ${{ steps.tag.outputs.body }}
           generate_release_notes: true
+          fail_on_unmatched_files: true

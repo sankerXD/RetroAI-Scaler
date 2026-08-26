@@ -1,0 +1,95 @@
+<resources>
+    <!--
+        The design is drawn on a fixed 960x640 canvas. Phones are not 960x640,
+        and neither is the handheld this actually ships on, so nothing below is
+        a transcription of the mock's pixel values - they are the mock's
+        PROPORTIONS, expressed in dp, with a second set in values-sw600dp for
+        anything with room to be drawn at the size it was designed at.
+
+        Two rules survive the translation unscaled, because they are what makes
+        it read as 8-bit rather than as a flat theme:
+
+        1. STROKES ARE CHUNKY AND FIXED. A border that scales with the screen
+           is a border that goes hairline on a small one, and a 1dp line is the
+           single fastest way to make this palette look like Material with the
+           colours swapped. 2-3dp is the floor everywhere.
+
+        2. NOTHING IS ROUNDED. There is no corner radius token here on purpose;
+           any radius at all is a bug, not a value to tune.
+
+        Sizes are even numbers, per design.md §4's 2px grid.
+    -->
+
+    <!-- Strokes. See rule 1: these do NOT grow on a big screen, they are
+         already at the weight the design asks for. -->
+    <dimen name="px_stroke">2dp</dimen>
+    <dimen name="px_stroke_bold">3dp</dimen>
+    <dimen name="px_stroke_icon">4dp</dimen>
+
+    <!--
+        The dashed rule's own height, which must be strictly GREATER than the
+        stroke it draws.
+
+        GradientDrawable insets its rect by half the stroke width before
+        drawing a line shape, and then bails out if what is left is empty - so
+        a 3dp-high view holding a 3dp line renders nothing at all, silently.
+        That is the bug this token exists to prevent, not a spacing preference.
+    -->
+    <dimen name="px_divider">8dp</dimen>
+
+    <!-- Hard shadows: an offset copy, no blur. design.md §4. -->
+    <dimen name="px_shadow">4dp</dimen>
+    <dimen name="px_shadow_bold">5dp</dimen>
+
+    <!-- The grid paper's pitch, and the marquee band's width. -->
+    <dimen name="px_grid">12dp</dimen>
+    <dimen name="px_marquee">8dp</dimen>
+
+    <!-- Page and card rhythm. -->
+    <dimen name="px_page_pad_h">14dp</dimen>
+    <dimen name="px_page_pad_v">12dp</dimen>
+    <dimen name="px_card_pad">12dp</dimen>
+    <dimen name="px_gap">10dp</dimen>
+    <dimen name="px_gap_tight">6dp</dimen>
+
+    <!--
+        A card's own padding, plus the room its hard shadow occupies on the
+        far side. XML cannot add two dimens together, so the sum is a token:
+        px_card_pad + px_shadow.
+    -->
+    <dimen name="px_card_pad_end">16dp</dimen>
+
+    <!--
+        From the panel's outer bound to the inside of its frame on the shadowed
+        side: px_stroke_icon (the border) + px_shadow (the offset copy behind
+        it). Anything meant to run edge to edge INSIDE the overlay - the title
+        bar - insets by this, not by the card padding.
+    -->
+    <dimen name="px_panel_inset_end">9dp</dimen>
+
+    <!-- How far a button moves into the page when pressed. design.md §6. -->
+    <dimen name="px_press">3dp</dimen>
+
+    <!-- Fixed-size blocks. -->
+    <dimen name="px_logo">44dp</dimen>
+    <!-- The lamp's BOX, not the lamp: the halo steps outward inside it. -->
+    <dimen name="px_lamp">40dp</dimen>
+    <dimen name="px_fps_badge">72dp</dimen>
+    <dimen name="px_cta_height">52dp</dimen>
+    <dimen name="px_cta_max_width">420dp</dimen>
+    <dimen name="px_row_min">44dp</dimen>
+
+    <!--
+        Type. The Press Start 2P sizes are the ones under real pressure: it is
+        a square-advance face, so a 14-character wordmark is 14 ems wide with
+        no kerning to reclaim, and at the mock's 18px it does not fit beside a
+        logo and a version pill on a 360dp phone. The wordmark carries
+        autoSizeTextType as well, so this is a ceiling rather than a promise.
+    -->
+    <dimen name="px_text_wordmark">13sp</dimen>
+    <dimen name="px_text_display">22sp</dimen>
+    <dimen name="px_text_heading">17sp</dimen>
+    <dimen name="px_text_body">14sp</dimen>
+    <dimen name="px_text_meta">11sp</dimen>
+    <dimen name="px_text_micro">9sp</dimen>
+</resources>

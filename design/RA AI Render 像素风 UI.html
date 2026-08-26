@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#e9e4db;font-family:"Noto Sans SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#ff4f00;text-decoration:none}a:hover{color:#201515}
+.dv-turn{padding:44px 48px 36px;border-bottom:3px solid #201515;scroll-margin-top:16px}
+.dv-thd{display:flex;align-items:baseline;gap:12px;margin:0 0 26px}
+.dv-tid{font:400 11px/1 "Press Start 2P",monospace;padding:7px 8px 5px;background:#201515;color:#fffefb}
+.dv-tname{font:700 14px/1.3 "Noto Sans SC",sans-serif;color:#201515}
+.dv-opts{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+.dv-opt{flex:none;display:flex;flex-direction:column;gap:10px;scroll-margin-top:16px}
+.dv-oid{font:400 10px/1 "Press Start 2P",monospace;padding:6px 7px 4px;background:#c5c0b1;color:#201515;text-decoration:none}
+.dv-olabel{display:flex;align-items:center;gap:10px;font:500 12px/1.4 "Noto Sans SC",sans-serif;color:#605d52}
+.dv-card{background:#fffefb;border:3px solid #201515;box-shadow:8px 8px 0 rgba(32,21,21,.25);overflow:hidden}
+.dv-opt:target .dv-oid{background:#ff4f00;color:#fffefb}
+.dv-next{margin:26px 0 0;font:500 12px/1.6 "Noto Sans SC",sans-serif;color:#605d52}
+@keyframes mqxf{to{background-position:128px 0}}
+@keyframes mqxb{to{background-position:-128px 0}}
+@keyframes mqyf{to{background-position:0 128px}}
+@keyframes mqyb{to{background-position:0 -128px}}
+@keyframes lamp{0%,100%{box-shadow:0 0 0 0 rgba(255,79,0,.9)}50%{box-shadow:0 0 0 8px rgba(255,79,0,0)}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes bar{0%{width:16px}100%{width:288px}}
+[data-grid="0"] .pxgrid{background-image:none}
+.pxscan{position:absolute;inset:0;pointer-events:none;opacity:0;background:repeating-linear-gradient(180deg,rgba(32,21,21,.16) 0 2px,transparent 2px 4px)}
+[data-scan="1"] .pxscan{opacity:1}
+</style></helmet>
+
+<section class="dv-turn" id="t1" style="{{ vars }}" data-grid="{{ gridOn }}" data-scan="{{ scanOn }}">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">RA AI Render · 极致 8-bit 方案（Zapier 暖奶油底 · 咖啡墨 · 橙 #ff4f00）</span></div>
+<div class="dv-opts">
+
+<div class="dv-opt" id="1a"><div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a><span style="background:#ff4f00;color:#fffefb;font:400 9px/1 'Press Start 2P',monospace;padding:5px 6px 3px">已选定</span>启动动画 · 彩虹像素跑马灯（保留原方案的彩虹，改为 16px 硬边方块）</div>
+<div class="dv-card"><div style="width:960px;height:640px;position:relative;background:#201515;overflow:hidden">
+<div style="position:absolute;left:0;top:0;right:0;height:12px;background-image:repeating-linear-gradient(90deg,#ff4f00 0 16px,#ff8a00 16px 32px,#f2c200 32px 48px,#5fa86a 48px 64px,#2f9c95 64px 80px,#4a6fd4 80px 96px,#8d5ba6 96px 112px,#d94f8a 112px 128px);background-size:128px 100%;animation:mqxf var(--mq,3s) linear infinite"></div>
+<div style="position:absolute;right:0;top:0;bottom:0;width:12px;background-image:repeating-linear-gradient(180deg,#ff4f00 0 16px,#ff8a00 16px 32px,#f2c200 32px 48px,#5fa86a 48px 64px,#2f9c95 64px 80px,#4a6fd4 80px 96px,#8d5ba6 96px 112px,#d94f8a 112px 128px);background-size:100% 128px;animation:mqyf var(--mq,3s) linear infinite"></div>
+<div style="position:absolute;left:0;bottom:0;right:0;height:12px;background-image:repeating-linear-gradient(90deg,#ff4f00 0 16px,#ff8a00 16px 32px,#f2c200 32px 48px,#5fa86a 48px 64px,#2f9c95 64px 80px,#4a6fd4 80px 96px,#8d5ba6 96px 112px,#d94f8a 112px 128px);background-size:128px 100%;animation:mqxb var(--mq,3s) linear infinite"></div>
+<div style="position:absolute;left:0;top:0;bottom:0;width:12px;background-image:repeating-linear-gradient(180deg,#ff4f00 0 16px,#ff8a00 16px 32px,#f2c200 32px 48px,#5fa86a 48px 64px,#2f9c95 64px 80px,#4a6fd4 80px 96px,#8d5ba6 96px 112px,#d94f8a 112px 128px);background-size:100% 128px;animation:mqyb var(--mq,3s) linear infinite"></div>
+<div class="pxgrid" style="position:absolute;inset:12px;background:#fffefb;background-image:linear-gradient(#f1ece5 1px,transparent 1px),linear-gradient(90deg,#f1ece5 1px,transparent 1px);background-size:16px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px">
+<div style="width:96px;height:96px;background:var(--ac,#ff4f00);border:4px solid #201515;box-shadow:8px 8px 0 #201515;display:flex;align-items:center;justify-content:center"><span style="font:400 44px/1 'Press Start 2P',monospace;color:#fffefb;margin-top:6px">R</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+<div style="font:400 26px/1 'Press Start 2P',monospace;color:#201515">RETROAI</div>
+<div style="font:400 26px/1 'Press Start 2P',monospace;color:var(--ac,#ff4f00)">SCALER</div>
+<div style="font:500 14px/1 'Noto Sans SC',sans-serif;letter-spacing:.24em;color:#605d52;margin-top:4px">实时超分引擎</div>
+</div>
+<div style="display:flex;gap:4px;margin-top:6px">
+<div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:#201515"></div><div style="width:16px;height:20px;background:var(--ac,#ff4f00)"></div><div style="width:16px;height:20px;background:#c5c0b1"></div><div style="width:16px;height:20px;background:#c5c0b1"></div><div style="width:16px;height:20px;background:#c5c0b1"></div><div style="width:16px;height:20px;background:#c5c0b1"></div>
+</div>
+<div style="display:flex;align-items:center;gap:8px"><span style="font:400 12px/1 Silkscreen,monospace;color:#939084">LOADING · 12/16</span><span style="font:500 13px/1 'Noto Sans SC',sans-serif;color:#605d52">正在探测渲染后端</span><span style="width:8px;height:14px;background:#201515;animation:blink 1s steps(1) infinite"></span></div>
+<div class="pxscan"></div>
+</div>
+</div></div></div>
+
+<div class="dv-opt" id="1b"><div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>备选 · 启动动画 · 明度阶梯跑马灯（咖啡墨 → 奶油 → 橙，严守调色板）</div>
+<div class="dv-card"><div style="width:960px;height:640px;position:relative;background:#201515;overflow:hidden">
+<div style="position:absolute;left:0;top:0;right:0;height:12px;background-image:repeating-linear-gradient(90deg,#201515 0 16px,#3d302a 16px 32px,#605d52 32px 48px,#939084 48px 64px,#c5c0b1 64px 80px,#f8f4f0 80px 96px,#ffb08a 96px 112px,#ff4f00 112px 128px);background-size:128px 100%;animation:mqxf var(--mq,3s) linear infinite"></div>
+<div style="position:absolute;right:0;top:0;bottom:0;width:12px;background-image:repeating-linear-gradient(180deg,#201515 0 16px,#3d302a 16px 32px,#605d52 32px 48px,#939084 48px 64px,#c5c0b1 64px 80px,#f8f4f0 80px 96px,#ffb08a 96px 112px,#ff4f00 112px 128px);background-size:100% 128px;animation:mqyf var(--mq,3s) linear infinite"></div>
+<div style="position:absolute;left:0;bottom:0;right:0;height:12px;background-image:repeating-linear-gradient(90deg,#201515 0 16px,#3d302a 16px 32px,#605d52 32px 48px,#939084 48px 64px,#c5c0b1 64px 80px,#f8f4f0 80px 96px,#ffb08a 96px 112px,#ff4f00 112px 128px);background-size:128px 100%;animation:mqxb var(--mq,3s) linear infinite"></div>
+<div style="position:absolute;left:0;top:0;bottom:0;width:12px;background-image:repeating-linear-gradient(180deg,#201515 0 16px,#3d302a 16px 32px,#605d52 32px 48px,#939084 48px 64px,#c5c0b1 64px 80px,#f8f4f0 80px 96px,#ffb08a 96px 112px,#ff4f00 112px 128px);background-size:100% 128px;animation:mqyb var(--mq,3s) linear infinite"></div>
+<div class="pxgrid" style="position:absolute;inset:12px;background:#fffefb;background-image:linear-gradient(#f1ece5 1px,transparent 1px),linear-gradient(90deg,#f1ece5 1px,transparent 1px);background-size:16px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px">
+<div style="position:relative;width:112px;height:112px"><div style="position:absolute;inset:0;background-image:repeating-conic-gradient(#c5c0b1 0% 25%,transparent 0% 50%);background-size:4px 4px"></div><div style="position:absolute;left:8px;top:8px;right:8px;bottom:8px;background:var(--ac,#ff4f00);border:4px solid #201515;display:flex;align-items:center;justify-content:center"><span style="font:400 44px/1 'Press Start 2P',monospace;color:#fffefb;margin-top:6px">R</span></div></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:12px">
+<div style="font:400 24px/1 'Press Start 2P',monospace;color:#201515">RETROAI SCALER</div>
+<div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:3px;background:#c5c0b1"></span><span style="font:500 13px/1 'Noto Sans SC',sans-serif;letter-spacing:.3em;color:#605d52">实时超分引擎</span><span style="width:32px;height:3px;background:#c5c0b1"></span></div>
+</div>
+<div style="width:320px;height:24px;border:3px solid #201515;background:#f8f4f0;padding:3px;box-shadow:5px 5px 0 #c5c0b1"><div style="height:18px;background:var(--ac,#ff4f00);animation:bar calc(var(--mq,3s) * 2) steps(18) infinite"></div></div>
+<div style="font:400 12px/1 Silkscreen,monospace;color:#939084">ESPCN HQ · SHADER CACHE 12/16</div>
+<div class="pxscan"></div>
+</div>
+</div></div></div>
+
+<div class="dv-opt" id="1c"><div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>备选 · 启动动画 · 双色逐帧步进（steps(8)，方块整格跳动，最硬派）</div>
+<div class="dv-card"><div style="width:960px;height:640px;position:relative;background:#201515;overflow:hidden">
+<div style="position:absolute;left:0;top:0;right:0;height:12px;background-image:repeating-linear-gradient(90deg,#ff4f00 0 16px,#201515 16px 32px);background-size:128px 100%;animation:mqxf var(--mq,3s) steps(8) infinite"></div>
+<div style="position:absolute;right:0;top:0;bottom:0;width:12px;background-image:repeating-linear-gradient(180deg,#ff4f00 0 16px,#201515 16px 32px);background-size:100% 128px;animation:mqyf var(--mq,3s) steps(8) infinite"></div>
+<div style="position:absolute;left:0;bottom:0;right:0;height:12px;background-image:repeating-linear-gradient(90deg,#ff4f00 0 16px,#201515 16px 32px);background-size:128px 100%;animation:mqxb var(--mq,3s) steps(8) infinite"></div>
+<div style="position:absolute;left:0;top:0;bottom:0;width:12px;background-image:repeating-linear-gradient(180deg,#ff4f00 0 16px,#201515 16px 32px);background-size:100% 128px;animation:mqyb var(--mq,3s) steps(8) infinite"></div>
+<div style="position:absolute;inset:12px;background:#f8f4f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0">
+<div style="width:100%;height:56px;background-image:repeating-conic-gradient(#e6dfd4 0% 25%,transparent 0% 50%);background-size:8px 8px"></div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;width:100%">
+<div style="display:flex;align-items:center;gap:24px">
+<div style="width:80px;height:96px;position:relative;margin:16px 32px"><div style="position:absolute;left:0;top:0;width:8px;height:8px;background:var(--ac,#ff4f00);box-shadow:8px 0 0 var(--ac,#ff4f00),16px 0 0 var(--ac,#ff4f00),24px 0 0 var(--ac,#ff4f00),32px 0 0 var(--ac,#ff4f00),0 8px 0 var(--ac,#ff4f00),32px 8px 0 var(--ac,#ff4f00),0 16px 0 var(--ac,#ff4f00),32px 16px 0 var(--ac,#ff4f00),0 24px 0 var(--ac,#ff4f00),8px 24px 0 var(--ac,#ff4f00),16px 24px 0 var(--ac,#ff4f00),24px 24px 0 var(--ac,#ff4f00),0 32px 0 var(--ac,#ff4f00),24px 32px 0 var(--ac,#ff4f00),0 40px 0 var(--ac,#ff4f00),24px 40px 0 var(--ac,#ff4f00),32px 40px 0 var(--ac,#ff4f00);transform:scale(2);transform-origin:top left"></div></div>
+<div style="width:3px;height:88px;background:#c5c0b1"></div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="font:400 22px/1 'Press Start 2P',monospace;color:#201515">RETROAI</div>
+<div style="font:400 22px/1 'Press Start 2P',monospace;color:#201515">SCALER</div>
+<div style="font:700 14px/1 'Noto Sans SC',sans-serif;color:#605d52">RA 模拟的实时 AI 引擎</div>
+</div>
+</div>
+<div style="display:flex;gap:0;border:3px solid #201515;background:#fffefb">
+<div style="width:24px;height:28px;background:#201515"></div><div style="width:24px;height:28px;background:#201515"></div><div style="width:24px;height:28px;background:#201515"></div><div style="width:24px;height:28px;background:#201515"></div><div style="width:24px;height:28px;background:#201515"></div><div style="width:24px;height:28px;background:#201515"></div><div style="width:24px;height:28px;background:var(--ac,#ff4f00)"></div><div style="width:24px;height:28px;background:#fffefb"></div><div style="width:24px;height:28px;background:#fffefb"></div><div style="width:24px;height:28px;background:#fffefb"></div>
+</div>
+<div style="font:400 12px/1 Silkscreen,monospace;color:#605d52">INITIALIZING NEURAL PIPELINE  ·  60%</div>
+</div>
+<div style="width:100%;height:56px;background-image:repeating-conic-gradient(#e6dfd4 0% 25%,transparent 0% 50%);background-size:8px 8px"></div>
+<div class="pxscan"></div>
+</div>
+</div></div></div>
+
+<div class="dv-opt" id="1d"><div class="dv-olabel"><a class="dv-oid" href="#1d">1d</a>主面板 · 引擎运行中</div>
+<div class="dv-card"><div class="pxgrid" style="width:960px;height:640px;position:relative;background:#fffefb;background-image:linear-gradient(#f1ece5 1px,transparent 1px),linear-gradient(90deg,#f1ece5 1px,transparent 1px);background-size:16px 16px;overflow:hidden;padding:28px 32px;box-sizing:border-box;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:16px">
+<div style="width:56px;height:56px;background:var(--ac,#ff4f00);border:4px solid #201515;box-shadow:5px 5px 0 #c5c0b1;display:flex;align-items:center;justify-content:center"><span style="font:400 22px/1 'Press Start 2P',monospace;color:#fffefb;margin-top:4px">R</span></div>
+<div style="display:flex;flex-direction:column;gap:7px">
+<div style="font:400 18px/1 'Press Start 2P',monospace;color:#201515">RETROAI SCALER</div>
+<div style="font:500 13px/1 'Noto Sans SC',sans-serif;color:#605d52">RA 模拟的实时 AI 引擎</div>
+</div>
+<div style="flex:1"></div>
+<div style="font:700 13px/1 Silkscreen,monospace;color:#201515;background:#f8f4f0;border:3px solid #201515;padding:8px 10px 6px">v1.2.3</div>
+</div>
+<div style="height:3px;margin:20px 0 22px;background-image:repeating-linear-gradient(90deg,#201515 0 6px,transparent 6px 12px)"></div>
+<div style="display:flex;align-items:flex-start;gap:20px">
+<div style="width:28px;height:28px;background:var(--ac,#ff4f00);border:4px solid #201515;margin-top:6px;animation:lamp 1.6s steps(6) infinite"></div>
+<div style="display:flex;flex-direction:column;gap:11px">
+<div style="font:900 34px/1.1 'Noto Sans SC',sans-serif;color:#201515;letter-spacing:-.01em">AI 增强引擎<span style="color:var(--ac,#ff4f00)">运行中</span></div>
+<div style="font:500 15px/1 'Noto Sans SC',sans-serif;color:#605d52">画面正从模拟器内部直接取帧</div>
+<div style="font:400 13px/1 Silkscreen,monospace;color:#939084">mt8781 · 8 CORES · arm64-v8a</div>
+</div>
+<div style="flex:1"></div>
+<div style="width:104px;height:104px;background:#201515;border:4px solid #201515;box-shadow:6px 6px 0 #c5c0b1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px">
+<div style="font:400 11px/1 'Press Start 2P',monospace;color:var(--ac,#ff4f00)">AI</div>
+<div style="font:400 26px/1 'Press Start 2P',monospace;color:#fffefb">60</div>
+<div style="font:400 9px/1 Silkscreen,monospace;color:#939084">FPS</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px;margin-top:30px">
+<div style="height:76px;background:#f8f4f0;border:3px solid #201515;box-shadow:5px 5px 0 #c5c0b1;display:flex;align-items:center;gap:18px;padding:0 20px">
+<div style="width:36px;height:36px;border:3px solid #201515;background-image:repeating-conic-gradient(#201515 0% 25%,transparent 0% 50%);background-size:6px 6px"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="font:700 17px/1 'Noto Sans SC',sans-serif;color:#201515">初始化设置</div><div style="font:400 11px/1 Silkscreen,monospace;color:#939084">SETUP WIZARD</div></div>
+<div style="flex:1"></div>
+<span style="font:400 14px/1 'Press Start 2P',monospace;color:#201515">&gt;</span>
+</div>
+<div style="height:76px;background:#f8f4f0;border:3px solid #201515;box-shadow:5px 5px 0 #c5c0b1;display:flex;align-items:center;gap:18px;padding:0 20px">
+<div style="width:36px;height:36px;border:3px solid #201515;background:#fffefb;background-image:radial-gradient(#201515 1.5px,transparent 1.5px);background-size:6px 6px"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="font:700 17px/1 'Noto Sans SC',sans-serif;color:#201515">设置</div><div style="font:400 11px/1 Silkscreen,monospace;color:#939084">PREFERENCES</div></div>
+<div style="flex:1"></div>
+<span style="font:400 14px/1 'Press Start 2P',monospace;color:#201515">&gt;</span>
+</div>
+</div>
+<div style="margin-top:auto;display:flex;justify-content:center">
+<div style="width:560px;height:76px;background:#201515;box-shadow:7px 7px 0 #c5c0b1;display:flex;align-items:center;justify-content:center;gap:14px">
+<div style="width:14px;height:14px;background:var(--ac,#ff4f00)"></div>
+<span style="font:900 21px/1 'Noto Sans SC',sans-serif;color:#fffefb">停止 AI 增强引擎</span>
+</div>
+</div>
+<div class="pxscan"></div>
+</div></div></div>
+
+<div class="dv-opt" id="1e"><div class="dv-olabel"><a class="dv-oid" href="#1e">1e</a>主面板 · 引擎已停止（橙色 CTA 只出现在这一屏）</div>
+<div class="dv-card"><div class="pxgrid" style="width:960px;height:640px;position:relative;background:#fffefb;background-image:linear-gradient(#f1ece5 1px,transparent 1px),linear-gradient(90deg,#f1ece5 1px,transparent 1px);background-size:16px 16px;overflow:hidden;padding:28px 32px;box-sizing:border-box;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:16px">
+<div style="width:56px;height:56px;background:#f8f4f0;border:4px solid #201515;box-shadow:5px 5px 0 #c5c0b1;display:flex;align-items:center;justify-content:center"><span style="font:400 22px/1 'Press Start 2P',monospace;color:#c5c0b1;margin-top:4px">R</span></div>
+<div style="display:flex;flex-direction:column;gap:7px">
+<div style="font:400 18px/1 'Press Start 2P',monospace;color:#201515">RETROAI SCALER</div>
+<div style="font:500 13px/1 'Noto Sans SC',sans-serif;color:#605d52">RA 模拟的实时 AI 引擎</div>
+</div>
+<div style="flex:1"></div>
+<div style="font:700 13px/1 Silkscreen,monospace;color:#201515;background:#f8f4f0;border:3px solid #201515;padding:8px 10px 6px">v1.2.3</div>
+</div>
+<div style="height:3px;margin:20px 0 22px;background-image:repeating-linear-gradient(90deg,#201515 0 6px,transparent 6px 12px)"></div>
+<div style="display:flex;align-items:flex-start;gap:20px">
+<div style="width:28px;height:28px;background:#c5c0b1;border:4px solid #605d52;margin-top:6px"></div>
+<div style="display:flex;flex-direction:column;gap:11px">
+<div style="font:900 34px/1.1 'Noto Sans SC',sans-serif;color:#201515;letter-spacing:-.01em">AI 增强引擎已停止</div>
+<div style="font:500 15px/1 'Noto Sans SC',sans-serif;color:#939084">先启动引擎，再从前端启动游戏</div>
+<div style="font:400 13px/1 Silkscreen,monospace;color:#c5c0b1">mt8781 · 8 CORES · arm64-v8a</div>
+</div>
+<div style="flex:1"></div>
+<div style="width:104px;height:104px;background:#f8f4f0;border:4px solid #c5c0b1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px">
+<div style="font:400 11px/1 'Press Start 2P',monospace;color:#c5c0b1">AI</div>
+<div style="font:400 26px/1 'Press Start 2P',monospace;color:#c5c0b1">--</div>
+<div style="font:400 9px/1 Silkscreen,monospace;color:#c5c0b1">FPS</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px;margin-top:30px">
+<div style="height:76px;background:#fffefb;border:3px solid #c5c0b1;display:flex;align-items:center;gap:18px;padding:0 20px">
+<div style="width:36px;height:36px;border:3px solid #c5c0b1;background-image:repeating-conic-gradient(#c5c0b1 0% 25%,transparent 0% 50%);background-size:6px 6px"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="font:700 17px/1 'Noto Sans SC',sans-serif;color:#605d52">初始化设置</div><div style="font:400 11px/1 Silkscreen,monospace;color:#c5c0b1">SETUP WIZARD</div></div>
+<div style="flex:1"></div>
+<span style="font:400 14px/1 'Press Start 2P',monospace;color:#c5c0b1">&gt;</span>
+</div>
+<div style="height:76px;background:#fffefb;border:3px solid #c5c0b1;display:flex;align-items:center;gap:18px;padding:0 20px">
+<div style="width:36px;height:36px;border:3px solid #c5c0b1;background:#fffefb;background-image:radial-gradient(#c5c0b1 1.5px,transparent 1.5px);background-size:6px 6px"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="font:700 17px/1 'Noto Sans SC',sans-serif;color:#605d52">设置</div><div style="font:400 11px/1 Silkscreen,monospace;color:#c5c0b1">PREFERENCES</div></div>
+<div style="flex:1"></div>
+<span style="font:400 14px/1 'Press Start 2P',monospace;color:#c5c0b1">&gt;</span>
+</div>
+</div>
+<div style="margin-top:auto;display:flex;justify-content:center">
+<div style="width:560px;height:76px;background:var(--ac,#ff4f00);border:4px solid #201515;box-shadow:7px 7px 0 #201515;display:flex;align-items:center;justify-content:center;gap:14px">
+<div style="width:14px;height:14px;background:#fffefb"></div>
+<span style="font:900 21px/1 'Noto Sans SC',sans-serif;color:#fffefb">启动 AI 增强引擎</span>
+</div>
+</div>
+<div class="pxscan"></div>
+</div></div></div>
+
+<div class="dv-opt" id="1f"><div class="dv-olabel"><a class="dv-oid" href="#1f">1f</a>Retro AI 控制中心 · 游戏内浮层</div>
+<div class="dv-card"><div style="width:960px;height:640px;position:relative;background:#201515;overflow:hidden">
+<div style="position:absolute;inset:0;background-image:repeating-linear-gradient(135deg,#2b211d 0 8px,#221816 8px 16px);display:flex;align-items:center;justify-content:flex-end;padding-right:56px"><div style="text-align:right"><div style="font:400 13px/1.8 Silkscreen,monospace;color:#605d52">GAME FRAME</div><div style="font:400 13px/1.8 Silkscreen,monospace;color:#4a3b35">640 × 480 · NATIVE</div></div></div>
+<div style="position:absolute;left:24px;top:24px;width:616px;bottom:116px;background:#fffefb;border:4px solid #201515;box-shadow:10px 10px 0 rgba(0,0,0,.55);display:flex;flex-direction:column">
+<div style="height:60px;background:#201515;display:flex;align-items:center;gap:12px;padding:0 16px;flex:none">
+<div style="width:14px;height:14px;background:var(--ac,#ff4f00)"></div>
+<span style="font:900 18px/1 'Noto Sans SC',sans-serif;color:#fffefb">Retro AI 控制中心</span>
+<span style="font:400 9px/1 'Press Start 2P',monospace;color:#605d52;margin-top:3px">CONTROL CENTER</span>
+<div style="flex:1"></div>
+<div style="width:30px;height:30px;border:3px solid #605d52;display:flex;align-items:center;justify-content:center"><span style="font:400 11px/1 'Press Start 2P',monospace;color:#fffefb">X</span></div>
+</div>
+<div style="padding:18px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span style="font:900 13px/1 'Noto Sans SC',sans-serif;color:#201515">画面</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">DISPLAY</span><span style="flex:1;height:3px;background:#c5c0b1"></span></div>
+<div style="height:60px;background:#f8f4f0;border:3px solid #201515;display:flex;align-items:center;padding:0 16px">
+<span style="font:700 16px/1 'Noto Sans SC',sans-serif;color:#201515">启用 AI 超分</span><div style="flex:1"></div>
+<div style="width:76px;height:36px;background:var(--ac,#ff4f00);border:3px solid #201515;display:flex;align-items:center;justify-content:flex-end;padding:3px"><div style="width:28px;height:28px;background:#fffefb;border:3px solid #201515"></div></div>
+</div>
+<div style="height:60px;background:#f8f4f0;border:3px solid #201515;display:flex;align-items:center;padding:0 16px;gap:12px">
+<span style="font:700 16px/1 'Noto Sans SC',sans-serif;color:#201515">重建倍率</span><div style="flex:1"></div>
+<span style="font:400 16px/1 'Press Start 2P',monospace;color:var(--ac,#ff4f00)">4x</span>
+<div style="width:14px;height:9px;background:#201515;clip-path:polygon(0 0,100% 0,50% 100%)"></div>
+</div>
+<div style="height:60px;background:#f8f4f0;border:3px solid #201515;display:flex;align-items:center;padding:0 16px;gap:12px">
+<span style="font:700 16px/1 'Noto Sans SC',sans-serif;color:#201515">引擎</span><div style="flex:1"></div>
+<span style="font:400 13px/1 'Press Start 2P',monospace;color:#201515">ESPCN HQ</span>
+<div style="width:14px;height:9px;background:#201515;clip-path:polygon(0 0,100% 0,50% 100%)"></div>
+</div>
+<div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="font:900 13px/1 'Noto Sans SC',sans-serif;color:#201515">复古质感模拟</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">RETRO TEXTURE</span><span style="flex:1;height:3px;background:#c5c0b1"></span></div>
+<div style="background:#f8f4f0;border:3px solid #201515;padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center"><span style="font:700 15px/1 'Noto Sans SC',sans-serif;color:#201515">CRT 扫描线强度</span><div style="flex:1"></div><span style="font:400 13px/1 'Press Start 2P',monospace;color:#939084">0%</span></div>
+<div style="display:flex;gap:3px">
+<div style="width:52px;height:20px;background:#c5c0b1;border:3px solid #201515"></div><div style="width:52px;height:20px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:52px;height:20px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:52px;height:20px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:52px;height:20px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:52px;height:20px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:52px;height:20px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:52px;height:20px;background:#fffefb;border:3px solid #c5c0b1"></div>
+</div>
+</div>
+</div>
+</div>
+<div style="position:absolute;left:24px;right:24px;bottom:24px;height:68px;background:#fffefb;border:4px solid #201515;box-shadow:8px 8px 0 rgba(0,0,0,.5);display:flex;align-items:center;padding:0 18px;gap:14px">
+<div style="width:36px;height:36px;background:var(--ac,#ff4f00);border:3px solid #201515;display:flex;align-items:center;justify-content:center"><span style="font:400 14px/1 'Press Start 2P',monospace;color:#fffefb;margin-top:3px">R</span></div>
+<div style="width:36px;height:36px;background:#f8f4f0;border:3px solid #c5c0b1"></div>
+<div style="width:36px;height:36px;background:#f8f4f0;border:3px solid #c5c0b1"></div>
+<div style="flex:1"></div>
+<div style="display:flex;align-items:center;gap:9px"><div style="width:30px;height:30px;background:#201515;display:flex;align-items:center;justify-content:center"><span style="font:400 11px/1 'Press Start 2P',monospace;color:#fffefb;margin-top:2px">A</span></div><span style="font:700 15px/1 'Noto Sans SC',sans-serif;color:#201515">打开</span></div>
+<div style="display:flex;align-items:center;gap:9px"><div style="width:30px;height:30px;background:#201515;display:flex;align-items:center;justify-content:center"><span style="font:400 11px/1 'Press Start 2P',monospace;color:#fffefb;margin-top:2px">Y</span></div><span style="font:700 15px/1 'Noto Sans SC',sans-serif;color:#201515">更多</span></div>
+</div>
+<div class="pxscan"></div>
+</div></div></div>
+
+<div class="dv-opt" id="1g"><div class="dv-olabel"><a class="dv-oid" href="#1g">1g</a>初始化设置 · 四步向导</div>
+<div class="dv-card"><div class="pxgrid" style="width:960px;height:640px;position:relative;background:#fffefb;background-image:linear-gradient(#f1ece5 1px,transparent 1px),linear-gradient(90deg,#f1ece5 1px,transparent 1px);background-size:16px 16px;overflow:hidden;padding:28px 32px;box-sizing:border-box;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:16px">
+<div style="width:44px;height:44px;border:3px solid #201515;background:#f8f4f0;display:flex;align-items:center;justify-content:center"><span style="font:400 13px/1 'Press Start 2P',monospace;color:#201515">&lt;</span></div>
+<div style="font:900 26px/1 'Noto Sans SC',sans-serif;color:#201515">初始化设置</div>
+<div style="flex:1"></div>
+<div style="display:flex;gap:4px;align-items:center"><div style="width:44px;height:10px;background:#201515"></div><div style="width:44px;height:10px;background:#201515"></div><div style="width:44px;height:10px;background:var(--ac,#ff4f00)"></div><span style="font:400 11px/1 Silkscreen,monospace;color:#605d52;margin-left:8px">STEP 3/3</span></div>
+</div>
+<div style="height:3px;margin:20px 0 24px;background-image:repeating-linear-gradient(90deg,#201515 0 6px,transparent 6px 12px)"></div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="height:64px;background:#f8f4f0;border:3px solid #201515;display:flex;align-items:center;gap:16px;padding:0 18px">
+<div style="width:28px;height:28px;background:#201515;display:flex;align-items:center;justify-content:center"><span style="font:400 11px/1 'Press Start 2P',monospace;color:#fffefb">X</span></div>
+<span style="font:700 16px/1 'Noto Sans SC',sans-serif;color:#201515">授予悬浮窗权限</span><div style="flex:1"></div><span style="font:400 11px/1 Silkscreen,monospace;color:#939084">DONE</span>
+</div>
+<div style="height:64px;background:#f8f4f0;border:3px solid #201515;display:flex;align-items:center;gap:16px;padding:0 18px">
+<div style="width:28px;height:28px;background:#201515;display:flex;align-items:center;justify-content:center"><span style="font:400 11px/1 'Press Start 2P',monospace;color:#fffefb">X</span></div>
+<span style="font:700 16px/1 'Noto Sans SC',sans-serif;color:#201515">定位模拟器安装位置</span><div style="flex:1"></div><span style="font:400 11px/1 Silkscreen,monospace;color:#939084">DONE</span>
+</div>
+<div style="height:64px;background:#fffefb;border:3px solid #201515;box-shadow:5px 5px 0 var(--ac,#ff4f00);display:flex;align-items:center;gap:16px;padding:0 18px">
+<div style="width:28px;height:28px;border:3px solid #201515;background:var(--ac,#ff4f00);animation:lamp 1.4s steps(6) infinite"></div>
+<span style="font:900 16px/1 'Noto Sans SC',sans-serif;color:#201515">探测渲染后端</span><div style="flex:1"></div><span style="font:400 11px/1 Silkscreen,monospace;color:var(--ac,#ff4f00)">RUNNING</span>
+</div>
+</div>
+<div style="margin-top:auto;display:flex;gap:16px;justify-content:flex-end;align-items:center">
+<div style="height:64px;padding:0 28px;border:3px solid #201515;background:#fffefb;display:flex;align-items:center"><span style="font:700 17px/1 'Noto Sans SC',sans-serif;color:#201515">跳过</span></div>
+<div style="height:64px;padding:0 36px;background:var(--ac,#ff4f00);border:4px solid #201515;box-shadow:6px 6px 0 #201515;display:flex;align-items:center"><span style="font:900 19px/1 'Noto Sans SC',sans-serif;color:#fffefb">开始设置</span></div>
+</div>
+<div class="pxscan"></div>
+</div></div></div>
+
+<div class="dv-opt" id="1h"><div class="dv-olabel"><a class="dv-oid" href="#1h">1h</a>设置 · 单栏两项</div>
+<div class="dv-card"><div class="pxgrid" style="width:960px;height:640px;position:relative;background:#fffefb;background-image:linear-gradient(#f1ece5 1px,transparent 1px),linear-gradient(90deg,#f1ece5 1px,transparent 1px);background-size:16px 16px;overflow:hidden;padding:28px 32px;box-sizing:border-box;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:16px">
+<div style="width:44px;height:44px;border:3px solid #201515;background:#f8f4f0;display:flex;align-items:center;justify-content:center"><span style="font:400 13px/1 'Press Start 2P',monospace;color:#201515">&lt;</span></div>
+<div style="font:900 26px/1 'Noto Sans SC',sans-serif;color:#201515">设置</div>
+<div style="flex:1"></div>
+<div style="font:700 13px/1 Silkscreen,monospace;color:#201515;background:#f8f4f0;border:3px solid #201515;padding:8px 10px 6px">v1.2.3</div>
+</div>
+<div style="height:3px;margin:20px 0 24px;background-image:repeating-linear-gradient(90deg,#201515 0 6px,transparent 6px 12px)"></div>
+<div style="display:flex;flex-direction:column;gap:18px">
+<div style="background:#f8f4f0;border:3px solid #201515;box-shadow:5px 5px 0 #c5c0b1;padding:0 20px;height:88px;display:flex;align-items:center;gap:20px">
+<div style="display:flex;flex-direction:column;gap:7px"><span style="font:700 17px/1 'Noto Sans SC',sans-serif;color:#201515">语言</span><span style="font:400 10px/1 Silkscreen,monospace;color:#939084">LANGUAGE</span></div>
+<div style="flex:1"></div>
+<div style="display:flex;border:3px solid #201515;background:#fffefb">
+<div style="height:44px;padding:0 20px;display:flex;align-items:center;background:var(--ac,#ff4f00)"><span style="font:900 15px/1 'Noto Sans SC',sans-serif;color:#fffefb">跟随系统</span></div>
+<div style="width:3px;background:#201515"></div>
+<div style="height:44px;padding:0 20px;display:flex;align-items:center"><span style="font:400 11px/1 'Press Start 2P',monospace;color:#201515">EN</span></div>
+<div style="width:3px;background:#201515"></div>
+<div style="height:44px;padding:0 20px;display:flex;align-items:center"><span style="font:700 15px/1 'Noto Sans SC',sans-serif;color:#201515">中文</span></div>
+</div>
+</div>
+<div style="background:#f8f4f0;border:3px solid #201515;box-shadow:5px 5px 0 #c5c0b1;padding:0 20px;height:88px;display:flex;align-items:center;gap:20px">
+<div style="display:flex;flex-direction:column;gap:7px"><span style="font:700 17px/1 'Noto Sans SC',sans-serif;color:#201515">检查版本更新</span><span style="font:400 10px/1 Silkscreen,monospace;color:#939084">CURRENT v1.2.3</span></div>
+<div style="flex:1"></div>
+<div style="height:52px;padding:0 30px;background:var(--ac,#ff4f00);border:4px solid #201515;box-shadow:5px 5px 0 #201515;display:flex;align-items:center"><span style="font:900 17px/1 'Noto Sans SC',sans-serif;color:#fffefb">更新</span></div>
+</div>
+</div>
+<div class="pxscan"></div>
+</div></div></div>
+
+<div class="dv-opt" id="1i"><div class="dv-olabel"><a class="dv-oid" href="#1i">1i</a>Toast 通知 · 三种状态（右上角堆叠）</div>
+<div class="dv-card"><div style="width:960px;height:640px;position:relative;background:#201515;overflow:hidden">
+<div style="position:absolute;inset:0;background-image:repeating-linear-gradient(135deg,#2b211d 0 8px,#221816 8px 16px)"></div>
+<div style="position:absolute;left:32px;bottom:32px;display:flex;flex-direction:column;gap:10px"><span style="font:400 11px/1 Silkscreen,monospace;color:#605d52">PLACEMENT · TOP RIGHT · STACK ↓ · AUTO DISMISS 4s</span><span style="font:500 13px/1 'Noto Sans SC',sans-serif;color:#4a3b35">进出动效：右侧 8px 步进滑入，无淡入淡出</span></div>
+<div style="position:absolute;right:32px;top:32px;display:flex;flex-direction:column;gap:16px">
+<div style="width:436px;background:#fffefb;border:4px solid #201515;box-shadow:8px 8px 0 rgba(0,0,0,.5);display:flex;align-items:center;gap:16px;padding:16px 18px">
+<div style="width:34px;height:34px;background:var(--ac,#ff4f00);border:3px solid #201515;flex:none"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font:900 15px/1 'Noto Sans SC',sans-serif;color:#201515">AI 增强引擎已启动</span><span style="font:400 10px/1 Silkscreen,monospace;color:#939084">ESPCN HQ · 4x · 58 FPS</span></div>
+<div style="flex:1"></div><span style="font:400 10px/1 'Press Start 2P',monospace;color:#c5c0b1">X</span>
+</div>
+<div style="width:436px;background:#fffefb;border:4px solid #201515;box-shadow:8px 8px 0 rgba(0,0,0,.5);display:flex;align-items:center;gap:16px;padding:16px 18px">
+<div style="width:34px;height:34px;border:3px solid #201515;flex:none;background-image:repeating-conic-gradient(#201515 0% 25%,transparent 0% 50%);background-size:6px 6px"></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font:900 15px/1 'Noto Sans SC',sans-serif;color:#201515">帧率低于阈值，已降级至 2x</span><span style="font:400 10px/1 Silkscreen,monospace;color:#939084">FALLBACK · 41 FPS</span></div>
+<div style="flex:1"></div><span style="font:400 10px/1 'Press Start 2P',monospace;color:#c5c0b1">X</span>
+</div>
+<div style="width:436px;background:#201515;border:4px solid #201515;box-shadow:8px 8px 0 rgba(0,0,0,.5);display:flex;align-items:center;gap:16px;padding:16px 18px">
+<div style="width:34px;height:34px;background:#fffefb;border:3px solid #fffefb;flex:none;display:flex;align-items:center;justify-content:center"><span style="font:400 15px/1 'Press Start 2P',monospace;color:#201515;margin-top:2px">!</span></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font:900 15px/1 'Noto Sans SC',sans-serif;color:#fffefb">未检测到模拟器进程</span><span style="font:400 10px/1 Silkscreen,monospace;color:#939084">ERR_NO_HOST · 点击重试</span></div>
+<div style="flex:1"></div><span style="font:400 10px/1 'Press Start 2P',monospace;color:#605d52">X</span>
+</div>
+</div>
+<div class="pxscan"></div>
+</div></div></div>
+
+<div class="dv-opt" id="1j"><div class="dv-olabel"><a class="dv-oid" href="#1j">1j</a>应用图标与 Logo · 8px 像素网格（含安卓自适应圆角版）</div>
+<div class="dv-card"><div class="pxgrid" style="width:960px;height:712px;position:relative;background:#fffefb;background-image:linear-gradient(#f1ece5 1px,transparent 1px),linear-gradient(90deg,#f1ece5 1px,transparent 1px);background-size:16px 16px;overflow:hidden;padding:32px;box-sizing:border-box;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;align-items:flex-end;gap:36px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<span style="font:400 10px/1 Silkscreen,monospace;color:#939084">ICON 192</span>
+<div style="width:192px;height:192px;background:var(--ac,#ff4f00);border:6px solid #201515;box-shadow:8px 8px 0 #c5c0b1;position:relative;display:flex;align-items:center;justify-content:center">
+<div style="width:120px;height:144px;position:relative"><div style="position:absolute;left:0;top:0;width:8px;height:8px;background:#fffefb;box-shadow:8px 0 0 #fffefb,16px 0 0 #fffefb,24px 0 0 #fffefb,32px 0 0 #fffefb,0 8px 0 #fffefb,32px 8px 0 #fffefb,0 16px 0 #fffefb,32px 16px 0 #fffefb,0 24px 0 #fffefb,8px 24px 0 #fffefb,16px 24px 0 #fffefb,24px 24px 0 #fffefb,0 32px 0 #fffefb,24px 32px 0 #fffefb,0 40px 0 #fffefb,24px 40px 0 #fffefb,32px 40px 0 #fffefb;transform:scale(3);transform-origin:top left"></div></div>
+<div style="position:absolute;right:0;bottom:0;width:32px;height:32px;background-image:repeating-conic-gradient(#201515 0% 25%,transparent 0% 50%);background-size:8px 8px"></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px"><span style="font:400 10px/1 Silkscreen,monospace;color:#939084">96 · INK</span>
+<div style="width:96px;height:96px;background:#201515;border:4px solid #201515;display:flex;align-items:center;justify-content:center"><div style="width:60px;height:72px;position:relative"><div style="position:absolute;left:0;top:0;width:8px;height:8px;background:var(--ac,#ff4f00);box-shadow:8px 0 0 var(--ac,#ff4f00),16px 0 0 var(--ac,#ff4f00),24px 0 0 var(--ac,#ff4f00),32px 0 0 var(--ac,#ff4f00),0 8px 0 var(--ac,#ff4f00),32px 8px 0 var(--ac,#ff4f00),0 16px 0 var(--ac,#ff4f00),32px 16px 0 var(--ac,#ff4f00),0 24px 0 var(--ac,#ff4f00),8px 24px 0 var(--ac,#ff4f00),16px 24px 0 var(--ac,#ff4f00),24px 24px 0 var(--ac,#ff4f00),0 32px 0 var(--ac,#ff4f00),24px 32px 0 var(--ac,#ff4f00),0 40px 0 var(--ac,#ff4f00),24px 40px 0 var(--ac,#ff4f00),32px 40px 0 var(--ac,#ff4f00);transform:scale(1.5);transform-origin:top left"></div></div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px"><span style="font:400 10px/1 Silkscreen,monospace;color:#939084">48 · MONO</span>
+<div style="width:48px;height:48px;background:#f8f4f0;border:3px solid #201515;display:flex;align-items:center;justify-content:center"><div style="width:30px;height:36px;position:relative"><div style="position:absolute;left:0;top:0;width:8px;height:8px;background:#201515;box-shadow:8px 0 0 #201515,16px 0 0 #201515,24px 0 0 #201515,32px 0 0 #201515,0 8px 0 #201515,32px 8px 0 #201515,0 16px 0 #201515,32px 16px 0 #201515,0 24px 0 #201515,8px 24px 0 #201515,16px 24px 0 #201515,24px 24px 0 #201515,0 32px 0 #201515,24px 32px 0 #201515,0 40px 0 #201515,24px 40px 0 #201515,32px 40px 0 #201515;transform:scale(.75);transform-origin:top left"></div></div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px"><span style="font:400 10px/1 Silkscreen,monospace;color:#939084">24</span>
+<div style="width:24px;height:24px;background:var(--ac,#ff4f00);border:2px solid #201515"></div>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:10px;max-width:230px">
+<span style="font:400 10px/1 Silkscreen,monospace;color:#939084">GRID RULE</span>
+<span style="font:500 13px/1.7 'Noto Sans SC',sans-serif;color:#605d52">字形只用 8px 方格搭建，禁止曲线、反锯齿与半透明。最小可用尺寸 24px，此时退化为纯色方块 + 2px 描边。</span>
+</div>
+</div>
+<div style="height:3px;background-image:repeating-linear-gradient(90deg,#201515 0 6px,transparent 6px 12px)"></div>
+<div style="display:flex;align-items:flex-end;gap:28px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<span style="font:400 10px/1 Silkscreen,monospace;color:#939084">ANDROID ADAPTIVE · CIRCLE</span>
+<div style="width:88px;height:88px;background:var(--ac,#ff4f00);border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden"><div style="width:40px;height:48px;position:relative"><div style="position:absolute;left:0;top:0;width:8px;height:8px;background:#fffefb;box-shadow:8px 0 0 #fffefb,16px 0 0 #fffefb,24px 0 0 #fffefb,32px 0 0 #fffefb,0 8px 0 #fffefb,32px 8px 0 #fffefb,0 16px 0 #fffefb,32px 16px 0 #fffefb,0 24px 0 #fffefb,8px 24px 0 #fffefb,16px 24px 0 #fffefb,24px 24px 0 #fffefb,0 32px 0 #fffefb,24px 32px 0 #fffefb,0 40px 0 #fffefb,24px 40px 0 #fffefb,32px 40px 0 #fffefb"></div></div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<span style="font:400 10px/1 Silkscreen,monospace;color:#939084">ROUNDED SQUARE</span>
+<div style="width:88px;height:88px;background:var(--ac,#ff4f00);border-radius:20px;display:flex;align-items:center;justify-content:center;overflow:hidden"><div style="width:40px;height:48px;position:relative"><div style="position:absolute;left:0;top:0;width:8px;height:8px;background:#fffefb;box-shadow:8px 0 0 #fffefb,16px 0 0 #fffefb,24px 0 0 #fffefb,32px 0 0 #fffefb,0 8px 0 #fffefb,32px 8px 0 #fffefb,0 16px 0 #fffefb,32px 16px 0 #fffefb,0 24px 0 #fffefb,8px 24px 0 #fffefb,16px 24px 0 #fffefb,24px 24px 0 #fffefb,0 32px 0 #fffefb,24px 32px 0 #fffefb,0 40px 0 #fffefb,24px 40px 0 #fffefb,32px 40px 0 #fffefb"></div></div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<span style="font:400 10px/1 Silkscreen,monospace;color:#939084">SQUIRCLE</span>
+<div style="width:88px;height:88px;background:#201515;border-radius:30px;display:flex;align-items:center;justify-content:center;overflow:hidden"><div style="width:40px;height:48px;position:relative"><div style="position:absolute;left:0;top:0;width:8px;height:8px;background:var(--ac,#ff4f00);box-shadow:8px 0 0 var(--ac,#ff4f00),16px 0 0 var(--ac,#ff4f00),24px 0 0 var(--ac,#ff4f00),32px 0 0 var(--ac,#ff4f00),0 8px 0 var(--ac,#ff4f00),32px 8px 0 var(--ac,#ff4f00),0 16px 0 var(--ac,#ff4f00),32px 16px 0 var(--ac,#ff4f00),0 24px 0 var(--ac,#ff4f00),8px 24px 0 var(--ac,#ff4f00),16px 24px 0 var(--ac,#ff4f00),24px 24px 0 var(--ac,#ff4f00),0 32px 0 var(--ac,#ff4f00),24px 32px 0 var(--ac,#ff4f00),0 40px 0 var(--ac,#ff4f00),24px 40px 0 var(--ac,#ff4f00),32px 40px 0 var(--ac,#ff4f00)"></div></div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<span style="font:400 10px/1 Silkscreen,monospace;color:#939084">SAFE ZONE 72/108</span>
+<div style="width:88px;height:88px;background:#f8f4f0;border:3px solid #c5c0b1;display:flex;align-items:center;justify-content:center;box-sizing:border-box"><div style="width:58px;height:58px;border-radius:50%;border:3px dashed #939084;display:flex;align-items:center;justify-content:center"><div style="width:40px;height:48px;transform:scale(.8);position:relative"><div style="position:absolute;left:0;top:0;width:8px;height:8px;background:#c5c0b1;box-shadow:8px 0 0 #c5c0b1,16px 0 0 #c5c0b1,24px 0 0 #c5c0b1,32px 0 0 #c5c0b1,0 8px 0 #c5c0b1,32px 8px 0 #c5c0b1,0 16px 0 #c5c0b1,32px 16px 0 #c5c0b1,0 24px 0 #c5c0b1,8px 24px 0 #c5c0b1,16px 24px 0 #c5c0b1,24px 24px 0 #c5c0b1,0 32px 0 #c5c0b1,24px 32px 0 #c5c0b1,0 40px 0 #c5c0b1,24px 40px 0 #c5c0b1,32px 40px 0 #c5c0b1"></div></div></div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px;max-width:250px;padding-bottom:4px">
+<span style="font:400 10px/1 Silkscreen,monospace;color:#939084">ADAPTIVE RULE</span>
+<span style="font:500 13px/1.7 'Noto Sans SC',sans-serif;color:#605d52">系统会自行套用圆形 / 圆角 / 超椭圆遮罩。背景层必须是纯橙满铺，去掉描边与右下缺角；前景层的 R 收进 72dp 安全区，仍只用 8px 方格。</span>
+</div>
+</div>
+<div style="height:3px;background-image:repeating-linear-gradient(90deg,#201515 0 6px,transparent 6px 12px)"></div>
+<div style="display:flex;align-items:center;gap:44px">
+<div style="display:flex;flex-direction:column;gap:14px">
+<span style="font:400 10px/1 Silkscreen,monospace;color:#939084">HORIZONTAL LOCKUP</span>
+<div style="display:flex;align-items:center;gap:18px">
+<div style="width:64px;height:64px;background:var(--ac,#ff4f00);border:4px solid #201515;display:flex;align-items:center;justify-content:center"><span style="font:400 26px/1 'Press Start 2P',monospace;color:#fffefb;margin-top:5px">R</span></div>
+<div style="display:flex;flex-direction:column;gap:9px"><span style="font:400 20px/1 'Press Start 2P',monospace;color:#201515">RETROAI SCALER</span><span style="font:700 13px/1 'Noto Sans SC',sans-serif;color:#605d52;letter-spacing:.12em">RA 模拟的实时 AI 引擎</span></div>
+</div>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px">
+<span style="font:400 10px/1 Silkscreen,monospace;color:#939084">STAMP · DARK SURFACE</span>
+<div style="background:#201515;padding:18px 22px;display:flex;align-items:center;gap:14px"><div style="width:44px;height:44px;background:var(--ac,#ff4f00);display:flex;align-items:center;justify-content:center"><span style="font:400 18px/1 'Press Start 2P',monospace;color:#201515;margin-top:4px">R</span></div><span style="font:400 15px/1 'Press Start 2P',monospace;color:#fffefb">RETROAI</span></div>
+</div>
+</div>
+<div class="pxscan"></div>
+</div></div></div>
+
+<div class="dv-opt" id="1k"><div class="dv-olabel"><a class="dv-oid" href="#1k">1k</a>元素与组件库（规范页，非屏幕）</div>
+<div class="dv-card"><div style="width:960px;height:812px;position:relative;background:#fffefb;overflow:hidden;padding:32px;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;gap:30px 34px;align-content:start">
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span style="font:900 13px/1 'Noto Sans SC',sans-serif;color:#201515">按钮</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">BUTTONS</span><span style="flex:1;height:3px;background:#c5c0b1"></span></div>
+<div style="display:flex;flex-wrap:wrap;gap:16px 18px;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:8px"><div style="height:52px;padding:0 24px;background:var(--ac,#ff4f00);border:4px solid #201515;box-shadow:6px 6px 0 #201515;display:flex;align-items:center"><span style="font:900 16px/1 'Noto Sans SC',sans-serif;color:#fffefb">启动引擎</span></div><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">PRIMARY</span></div>
+<div style="display:flex;flex-direction:column;gap:8px"><div style="height:52px;padding:0 24px;background:var(--ac,#ff4f00);border:4px solid #201515;box-shadow:2px 2px 0 #201515;transform:translate(4px,4px);display:flex;align-items:center"><span style="font:900 16px/1 'Noto Sans SC',sans-serif;color:#fffefb">启动引擎</span></div><span style="font:400 9px/1 Silkscreen,monospace;color:var(--ac,#ff4f00)">PRESSED</span></div>
+<div style="display:flex;flex-direction:column;gap:8px"><div style="height:52px;padding:0 24px;background:#201515;box-shadow:6px 6px 0 #c5c0b1;display:flex;align-items:center"><span style="font:900 16px/1 'Noto Sans SC',sans-serif;color:#fffefb">停止</span></div><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">SECONDARY</span></div>
+<div style="display:flex;flex-direction:column;gap:8px"><div style="height:52px;padding:0 24px;background:#fffefb;border:3px solid #201515;display:flex;align-items:center"><span style="font:700 16px/1 'Noto Sans SC',sans-serif;color:#201515">跳过</span></div><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">OUTLINE</span></div>
+<div style="display:flex;flex-direction:column;gap:8px"><div style="height:52px;padding:0 8px;display:flex;flex-direction:column;justify-content:center;gap:5px"><span style="font:700 16px/1 'Noto Sans SC',sans-serif;color:#605d52">查看日志</span><span style="height:3px;background-image:repeating-linear-gradient(90deg,#605d52 0 4px,transparent 4px 8px)"></span></div><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">TEXT</span></div>
+<div style="display:flex;flex-direction:column;gap:8px"><div style="height:52px;padding:0 24px;background:#f8f4f0;border:3px solid #c5c0b1;display:flex;align-items:center"><span style="font:700 16px/1 'Noto Sans SC',sans-serif;color:#c5c0b1">启动引擎</span></div><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">DISABLED</span></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span style="font:900 13px/1 'Noto Sans SC',sans-serif;color:#201515">状态灯</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">STATUS LAMP</span><span style="flex:1;height:3px;background:#c5c0b1"></span></div>
+<div style="display:flex;gap:30px">
+<div style="display:flex;flex-direction:column;gap:10px;align-items:center"><div style="width:28px;height:28px;background:var(--ac,#ff4f00);border:4px solid #201515;animation:lamp 1.6s steps(6) infinite"></div><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">RUNNING</span></div>
+<div style="display:flex;flex-direction:column;gap:10px;align-items:center"><div style="width:28px;height:28px;background:#c5c0b1;border:4px solid #605d52"></div><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">IDLE</span></div>
+<div style="display:flex;flex-direction:column;gap:10px;align-items:center"><div style="width:28px;height:28px;background:#201515;border:4px solid #201515;animation:blink .6s steps(1) infinite"></div><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">ERROR</span></div>
+<div style="display:flex;flex-direction:column;gap:10px;align-items:center"><div style="width:28px;height:28px;border:4px solid #201515;background-image:repeating-conic-gradient(#201515 0% 25%,transparent 0% 50%);background-size:6px 6px"></div><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">WARN</span></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span style="font:900 13px/1 'Noto Sans SC',sans-serif;color:#201515">开关与滑块</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">TOGGLE · SLIDER</span><span style="flex:1;height:3px;background:#c5c0b1"></span></div>
+<div style="display:flex;gap:20px;align-items:center">
+<div style="width:76px;height:36px;background:var(--ac,#ff4f00);border:3px solid #201515;display:flex;justify-content:flex-end;padding:3px"><div style="width:28px;height:28px;background:#fffefb;border:3px solid #201515"></div></div>
+<div style="width:76px;height:36px;background:#c5c0b1;border:3px solid #605d52;display:flex;padding:3px"><div style="width:28px;height:28px;background:#fffefb;border:3px solid #605d52"></div></div>
+<span style="font:500 12px/1.5 'Noto Sans SC',sans-serif;color:#939084">拨动 = 2 帧位移<br>无过渡曲线</span>
+</div>
+<div style="display:flex;gap:3px;margin-top:2px">
+<div style="width:44px;height:22px;background:var(--ac,#ff4f00);border:3px solid #201515"></div><div style="width:44px;height:22px;background:var(--ac,#ff4f00);border:3px solid #201515"></div><div style="width:44px;height:22px;background:var(--ac,#ff4f00);border:3px solid #201515"></div><div style="width:44px;height:22px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:44px;height:22px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:44px;height:22px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:44px;height:22px;background:#fffefb;border:3px solid #c5c0b1"></div><div style="width:44px;height:22px;background:#fffefb;border:3px solid #c5c0b1"></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span style="font:900 13px/1 'Noto Sans SC',sans-serif;color:#201515">下拉选择</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">SELECT</span><span style="flex:1;height:3px;background:#c5c0b1"></span></div>
+<div style="display:flex;gap:18px;align-items:flex-start">
+<div style="width:190px;height:52px;background:#f8f4f0;border:3px solid #201515;display:flex;align-items:center;padding:0 14px;gap:10px"><span style="font:400 12px/1 'Press Start 2P',monospace;color:#201515">4x</span><div style="flex:1"></div><div style="width:14px;height:9px;background:#201515;clip-path:polygon(0 0,100% 0,50% 100%)"></div></div>
+<div style="width:190px;border:3px solid #201515;background:#fffefb;box-shadow:6px 6px 0 #c5c0b1">
+<div style="height:44px;display:flex;align-items:center;padding:0 14px;border-bottom:3px solid #e0d9cd"><span style="font:400 11px/1 'Press Start 2P',monospace;color:#605d52">2x</span></div>
+<div style="height:44px;display:flex;align-items:center;padding:0 14px;border-bottom:3px solid #e0d9cd;background:var(--ac,#ff4f00)"><span style="font:400 11px/1 'Press Start 2P',monospace;color:#fffefb">4x</span></div>
+<div style="height:44px;display:flex;align-items:center;padding:0 14px"><span style="font:400 11px/1 'Press Start 2P',monospace;color:#605d52">8x</span></div>
+</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span style="font:900 13px/1 'Noto Sans SC',sans-serif;color:#201515">抖动阶梯</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">DITHER RAMP</span><span style="flex:1;height:3px;background:#c5c0b1"></span></div>
+<div style="display:flex;gap:0;border:3px solid #201515">
+<div style="width:72px;height:72px;background:#fffefb"></div>
+<div style="width:72px;height:72px;background:#fffefb;background-image:radial-gradient(#201515 1.5px,transparent 1.5px);background-size:8px 8px"></div>
+<div style="width:72px;height:72px;background-image:repeating-conic-gradient(#201515 0% 25%,transparent 0% 50%);background-size:6px 6px"></div>
+<div style="width:72px;height:72px;background:#201515;background-image:radial-gradient(#fffefb 1.5px,transparent 1.5px);background-size:8px 8px"></div>
+<div style="width:72px;height:72px;background:#201515"></div>
+</div>
+<span style="font:400 9px/1 Silkscreen,monospace;color:#939084">0% · 25% · 50% · 75% · 100%   —   用于替代任何渐变与半透明</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span style="font:900 13px/1 'Noto Sans SC',sans-serif;color:#201515">字体分工</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">TYPE ROLES</span><span style="flex:1;height:3px;background:#c5c0b1"></span></div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:baseline;gap:14px"><span style="font:400 26px/1 'Press Start 2P',monospace;color:#201515">60</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">PRESS START 2P · 数字与英文展示</span></div>
+<div style="display:flex;align-items:baseline;gap:14px"><span style="font:400 14px/1 Silkscreen,monospace;color:#201515">ESPCN HQ · arm64-v8a</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">SILKSCREEN · 参数与元数据</span></div>
+<div style="display:flex;align-items:baseline;gap:14px"><span style="font:900 24px/1 'Noto Sans SC',sans-serif;color:#201515">AI 增强引擎</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">NOTO SANS SC 900 · 中文标题</span></div>
+<div style="display:flex;align-items:baseline;gap:14px"><span style="font:500 15px/1 'Noto Sans SC',sans-serif;color:#605d52">画面正从模拟器内部直接取帧</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">NOTO 500 · 正文</span></div>
+</div>
+</div>
+<div style="grid-column:1/-1;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span style="font:900 13px/1 'Noto Sans SC',sans-serif;color:#201515">调色板</span><span style="font:400 9px/1 Silkscreen,monospace;color:#939084">PALETTE · ZAPIER TOKENS</span><span style="flex:1;height:3px;background:#c5c0b1"></span></div>
+<div style="display:flex;gap:0;border:3px solid #201515">
+<div style="flex:1;height:88px;background:#ff4f00;display:flex;align-items:flex-end;padding:8px"><span style="font:400 9px/1 Silkscreen,monospace;color:#fffefb">FF4F00</span></div>
+<div style="flex:1;height:88px;background:#fffefb;display:flex;align-items:flex-end;padding:8px"><span style="font:400 9px/1 Silkscreen,monospace;color:#201515">FFFEFB</span></div>
+<div style="flex:1;height:88px;background:#f8f4f0;display:flex;align-items:flex-end;padding:8px"><span style="font:400 9px/1 Silkscreen,monospace;color:#201515">F8F4F0</span></div>
+<div style="flex:1;height:88px;background:#c5c0b1;display:flex;align-items:flex-end;padding:8px"><span style="font:400 9px/1 Silkscreen,monospace;color:#201515">C5C0B1</span></div>
+<div style="flex:1;height:88px;background:#939084;display:flex;align-items:flex-end;padding:8px"><span style="font:400 9px/1 Silkscreen,monospace;color:#fffefb">939084</span></div>
+<div style="flex:1;height:88px;background:#605d52;display:flex;align-items:flex-end;padding:8px"><span style="font:400 9px/1 Silkscreen,monospace;color:#fffefb">605D52</span></div>
+<div style="flex:1;height:88px;background:#36342e;display:flex;align-items:flex-end;padding:8px"><span style="font:400 9px/1 Silkscreen,monospace;color:#fffefb">36342E</span></div>
+<div style="flex:1;height:88px;background:#201515;display:flex;align-items:flex-end;padding:8px"><span style="font:400 9px/1 Silkscreen,monospace;color:#fffefb">201515</span></div>
+</div>
+</div>
+</div></div></div>
+
+</div>
+<p class="dv-next">下一步可以说：「启动动画定 <a class="dv-oid" href="#1c">1c</a>，其余屏都套这个边框」 · 「<a class="dv-oid" href="#1d">1d</a> 的 FPS 徽标改成挂在左边缘外侧」 · 「按 <a class="dv-oid" href="#1k">1k</a> 出一版深色底对比」 · 「把 <a class="dv-oid" href="#1f">1f</a> 做成可点击原型」</p>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:2200,&quot;height&quot;:900},&quot;accent&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#ff4f00&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;options&quot;:[&quot;#ff4f00&quot;,&quot;#e03e00&quot;,&quot;#201515&quot;,&quot;#605d52&quot;],&quot;section&quot;:&quot;主题&quot;},&quot;gridPaper&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;主题&quot;},&quot;scanlines&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;主题&quot;},&quot;marqueeSpeed&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:3,&quot;min&quot;:1,&quot;max&quot;:8,&quot;step&quot;:0.5,&quot;unit&quot;:&quot;s&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;动效&quot;}}">
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props;
+    return {
+      vars: { "--ac": p.accent ?? "#ff4f00", "--mq": (p.marqueeSpeed ?? 3) + "s" },
+      gridOn: (p.gridPaper ?? true) ? "1" : "0",
+      scanOn: p.scanlines ? "1" : "0"
+    };
+  }
+}
+</script>
+</body>
+</html>

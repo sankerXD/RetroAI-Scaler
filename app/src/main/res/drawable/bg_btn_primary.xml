@@ -1,36 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The primary action.
+  The primary action: orange fill, ink border, ink shadow.
 
-  Two things give it its lift: a fill that is lighter at the top than at the
-  bottom, and a bright rim along the edge. The rim is what does most of the
-  work - a flat accent pill on a dark page reads as a printed label, and the
-  elevation shadow underneath only says "raised" if there is a lit edge above
-  it to be raised away from.
+  The pressed state is the design's own (§6): the button moves +px_press into
+  the page and its shadow collapses to what is left of px_shadow_bold.
+
+  Getting that from a background alone does not work - a fill that shifts
+  while the label stays put reads as a misprint, not as a press - so the MOVE
+  is a stateListAnimator on translationX/Y (@animator/press_sink, which carries
+  the label with it) and this selector only has to hold the shadow still while
+  the view slides over it. That is what the extra right/bottom inset on the
+  pressed shadow does: the view has already moved px_press, so pulling the
+  shadow back by the same amount leaves its screen position unchanged and the
+  visible band narrows by exactly the travel.
+
+  No ripple. A ripple is a soft expanding circle, which nothing else on this
+  screen has any business being.
 -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#40FFFFFF">
-    <item>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
         <layer-list>
-            <item>
+            <item
+                android:left="@dimen/px_shadow_bold"
+                android:top="@dimen/px_shadow_bold"
+                android:right="@dimen/px_press"
+                android:bottom="@dimen/px_press">
                 <shape android:shape="rectangle">
-                    <gradient
-                        android:angle="270"
-                        android:endColor="#00C6DE"
-                        android:startColor="#26EDFF"
-                        android:type="linear" />
-                    <corners android:radius="14dp" />
+                    <solid android:color="@color/px_ink" />
                 </shape>
             </item>
-            <item>
+            <item
+                android:right="@dimen/px_shadow_bold"
+                android:bottom="@dimen/px_shadow_bold">
                 <shape android:shape="rectangle">
-                    <solid android:color="#00000000" />
-                    <corners android:radius="14dp" />
+                    <solid android:color="@color/px_primary" />
                     <stroke
-                        android:width="1.5dp"
-                        android:color="#B3FFFFFF" />
+                        android:width="@dimen/px_stroke_icon"
+                        android:color="@color/px_ink" />
                 </shape>
             </item>
         </layer-list>
     </item>
-</ripple>
+    <item>
+        <layer-list>
+            <item
+                android:left="@dimen/px_shadow_bold"
+                android:top="@dimen/px_shadow_bold">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/px_ink" />
+                </shape>
+            </item>
+            <item
+                android:right="@dimen/px_shadow_bold"
+                android:bottom="@dimen/px_shadow_bold">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/px_primary" />
+                    <stroke
+                        android:width="@dimen/px_stroke_icon"
+                        android:color="@color/px_ink" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

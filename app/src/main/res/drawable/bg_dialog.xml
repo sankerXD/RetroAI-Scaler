@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The window behind a platform dialog.
+
+  Dialogs are the one surface that would otherwise have escaped all of this:
+  the framework draws them with its own rounded, borderless, elevation-shadowed
+  background, so the moment you tap "change" the design stops. A flat cream
+  rectangle with a 4dp ink edge puts them back on the page.
+
+  No hard shadow here. A dialog window is sized to its content and the platform
+  supplies its own dim behind it, so an offset rectangle would be clipped at
+  the window edge rather than falling on anything.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/px_canvas" />
+    <stroke
+        android:width="@dimen/px_stroke_icon"
+        android:color="@color/px_ink" />
+</shape>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The switch track. A rectangle, because SwitchMaterial's own track is a
+  stadium and no amount of tinting squares it off.
+
+  Sized here rather than in the layout: Switch measures its track drawable's
+  intrinsic size, so the <size> block is what actually decides how big the
+  control is.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/px_primary" />
+            <stroke
+                android:width="@dimen/px_stroke_bold"
+                android:color="@color/px_ink" />
+            <size android:width="60dp" android:height="32dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/px_mute" />
+            <stroke
+                android:width="@dimen/px_stroke_bold"
+                android:color="@color/px_body" />
+            <size android:width="60dp" android:height="32dp" />
+        </shape>
+    </item>
+</selector>

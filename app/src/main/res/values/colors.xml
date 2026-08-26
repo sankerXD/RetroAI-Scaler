@@ -1,28 +1,81 @@
 <resources>
-    <color name="primary">#00E5FF</color>
-    <color name="primary_variant">#00B0FF</color>
-    <color name="secondary">#7C4DFF</color>
-    <color name="background_dark">#121418</color>
-    <color name="surface_card">#1E222B</color>
-    <color name="surface_card_border">#2C3240</color>
-    <color name="surface_floating">#F2141720</color>
-    <!-- One shade above the panel, so a group of controls reads as a block
-         rather than needing a rule drawn round it. -->
-    <color name="surface_section">#1C202A</color>
-    <color name="surface_hud">#12151C</color>
-    <!-- The accent carries the ACTIVE state and nothing else. Using it for
-         headings too left nothing to distinguish what was switched on. -->
-    <color name="text_label">#6B7A90</color>
-    <color name="text_primary">#F0F4F8</color>
-    <color name="text_secondary">#94A3B8</color>
-    <color name="text_accent">#00E5FF</color>
-    <color name="accent_green">#00E676</color>
-    <!-- The guidance line on the main screen. Full accent green shouted at a
-         reader who is not being warned about anything; this reads as a note. -->
-    <color name="accent_green_dim">#6FBF95</color>
-    <color name="accent_orange">#FF9100</color>
-    <color name="accent_red">#FF5252</color>
-    <color name="floating_ball_bg">#D91E2433</color>
-    <color name="floating_ball_border">#5500E5FF</color>
-    <color name="floating_edge_tab_bg">#8000E5FF</color>
+    <!--
+        The 8-bit palette from design/design.md §2. Warm cream ground, coffee
+        ink, and ONE accent.
+
+        The rule that makes it work is the scarcity of the orange: it marks
+        exactly one thing per screen - the running state, or the button that
+        starts it, never both - so anything orange is the answer to "what is
+        live here". The moment a second element takes it, the screen stops
+        having a subject.
+
+        Everything below is either one of these eight tokens or a legacy name
+        pointed at one of them. There is no ninth colour.
+    -->
+    <color name="px_primary">#FF4F00</color>
+    <color name="px_canvas">#FFFEFB</color>
+    <color name="px_canvas_soft">#F8F4F0</color>
+    <color name="px_mute">#C5C0B1</color>
+    <color name="px_body_mid">#939084</color>
+    <color name="px_body">#605D52</color>
+    <color name="px_ink">#201515</color>
+    <color name="px_grid">#F1ECE5</color>
+
+    <!--
+        Legacy names, kept because MainActivity and half the layouts still call
+        them, retargeted onto the palette above. Their old meanings do not all
+        survive the move and the comments say where.
+    -->
+    <color name="primary">@color/px_primary</color>
+    <color name="primary_variant">#E03E00</color>
+    <color name="secondary">@color/px_ink</color>
+
+    <!-- Was #121418. The page is now cream; "dark" survives only as a name. -->
+    <color name="background_dark">@color/px_canvas</color>
+    <color name="surface_card">@color/px_canvas_soft</color>
+    <color name="surface_card_border">@color/px_ink</color>
+    <color name="surface_section">@color/px_canvas_soft</color>
+    <color name="surface_hud">@color/px_ink</color>
+
+    <!--
+        The overlay panel is OPAQUE cream, not a translucent dark sheet.
+
+        Its old value was 95% of a near-black, which worked because the game
+        behind it was darker still. A cream panel at that alpha would take the
+        game's colour through it and stop being cream, so the in-game surface
+        is solid and earns its separation from the 4dp ink border and the hard
+        shadow instead.
+    -->
+    <color name="surface_floating">@color/px_canvas</color>
+
+    <color name="text_primary">@color/px_ink</color>
+    <color name="text_secondary">@color/px_body</color>
+    <color name="text_label">@color/px_body_mid</color>
+    <color name="text_accent">@color/px_primary</color>
+    <color name="text_disabled">@color/px_mute</color>
+
+    <!--
+        Was green. The running state is orange now - it is the one accent, and
+        "the engine is live" is what the screen exists to report.
+    -->
+    <color name="accent_green">@color/px_primary</color>
+    <color name="accent_green_dim">@color/px_body</color>
+
+    <!--
+        Was amber and red. Neither hue exists in this palette, and adding them
+        back would have put three accents on a page whose whole structure
+        assumes one.
+
+        Severity is carried by SURFACE instead, which is what design.md's toast
+        set already does: advice is ink text on the page, a hard statement that
+        something is broken is white text on a solid ink block. So `accent_red`
+        is ink because the views that use it are inverted rather than tinted -
+        see tvStaleCore in activity_main.xml.
+    -->
+    <color name="accent_orange">@color/px_primary</color>
+    <color name="accent_red">@color/px_ink</color>
+
+    <color name="floating_ball_bg">@color/px_primary</color>
+    <color name="floating_ball_border">@color/px_ink</color>
+    <color name="floating_edge_tab_bg">@color/px_primary</color>
 </resources>

@@ -2,13 +2,19 @@
 
 # RetroAI-Scaler
 
+</div>
+
+---
+
+<div align="center">
+
+<img src="pictures/icon.png" width="200" alt="RetroAI-Scaler">
+
 **Real-time AI picture enhancement for RetroArch on Android handhelds**
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 </div>
-
----
 
 Retro games were drawn for tiny screens. On a modern handheld they get stretched
 to fill a 1280×960 panel and end up soft and smeared. RetroAI-Scaler takes

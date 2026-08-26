@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Close. A stepped X on the same 8x8 grid every other glyph here uses -
+     no diagonal strokes, because there are no diagonals to draw with. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@color/px_canvas">
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0,0h6v3h-6zM18,0h6v3h-6zM0,3h6v3h-6zM18,3h6v3h-6zM3,6h6v3h-6zM15,6h6v3h-6zM6,9h12v3h-12zM6,12h12v3h-12zM3,15h6v3h-6zM15,15h6v3h-6zM0,18h6v3h-6zM18,18h6v3h-6zM0,21h6v3h-6zM18,21h6v3h-6z" />
+</vector>

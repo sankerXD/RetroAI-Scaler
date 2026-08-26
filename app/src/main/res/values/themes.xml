@@ -1,43 +1,170 @@
-<resources>
-    <style name="Theme.RetroAIScaler" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/primary</item>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        A LIGHT theme, forced. The parent used to be DayNight, which on a
+        cream-and-ink palette means the whole design inverts itself on a device
+        set to dark mode - and there is no dark version of this design: the
+        hard shadows are mute grey on cream, the borders are ink, and both go
+        invisible against a dark ground. One look, chosen deliberately.
+    -->
+    <style name="Theme.RetroAIScaler" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/px_primary</item>
         <item name="colorPrimaryVariant">@color/primary_variant</item>
-        <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">@color/secondary</item>
-        <item name="android:statusBarColor">@color/background_dark</item>
-        <item name="android:navigationBarColor">@color/background_dark</item>
-        <item name="android:windowBackground">@color/background_dark</item>
+        <item name="colorOnPrimary">@color/px_canvas</item>
+        <item name="colorSecondary">@color/px_ink</item>
+        <item name="colorOnSecondary">@color/px_canvas</item>
+        <item name="colorSurface">@color/px_canvas</item>
+        <item name="colorOnSurface">@color/px_ink</item>
+        <item name="android:colorBackground">@color/px_canvas</item>
+        <item name="android:textColorPrimary">@color/px_ink</item>
+        <item name="android:textColorSecondary">@color/px_body</item>
+
+        <item name="android:statusBarColor">@color/px_canvas</item>
+        <item name="android:navigationBarColor">@color/px_canvas</item>
+        <item name="android:windowBackground">@color/px_canvas</item>
+        <!-- Cream bars need dark system icons, or the clock and the battery
+             disappear into the page. -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+
+        <item name="alertDialogTheme">@style/Theme.RetroAIScaler.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/Theme.RetroAIScaler.Dialog</item>
     </style>
 
-    <!-- A small, letter-spaced, muted label. Section headings were bold accent
-         text at body size, which made them compete with the controls they were
-         naming; an eyebrow reads as structure instead. -->
-    <style name="MenuSectionLabel">
-        <item name="android:textColor">@color/text_label</item>
-        <item name="android:textSize">10sp</item>
+    <!--
+        The pickers (console, target app, language) are platform dialogs, and a
+        rounded white sheet with a Material title is the one surface that would
+        have stayed untouched by all of this - the moment you tap "change" the
+        design stops.
+    -->
+    <style name="Theme.RetroAIScaler.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorPrimary">@color/px_primary</item>
+        <item name="colorSurface">@color/px_canvas</item>
+        <item name="colorOnSurface">@color/px_ink</item>
+        <item name="android:textColorPrimary">@color/px_ink</item>
+        <!--
+            The picker rows, in both spellings - appcompat builds these dialogs
+            and resolves its own attr, the android: one covers anything the
+            framework puts up instead.
+
+            Neither wins outright. Material's list item text appearance carries
+            its own medium-emphasis alpha on top of whatever colour it is
+            given, so the rows land at 60% of colorOnSurface: #797371 on cream,
+            which is this palette's ink at 60% rather than a grey from another
+            one. That is 4.9:1 against the page and reads as a list rather than
+            as a heading, so it stays. Do not chase it to a flat ink without
+            replacing the item layout - the alpha is not in the colour.
+        -->
+        <item name="textColorAlertDialogListItem">@color/px_ink</item>
+        <item name="android:textColorAlertDialogListItem">@color/px_ink</item>
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="shapeAppearanceOverlay">@style/PxShape.None</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/PxDialogTitle</item>
+        <item name="buttonBarPositiveButtonStyle">@style/PxDialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/PxDialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/PxDialogButton</item>
+    </style>
+
+    <!-- Zero, everywhere, with no exceptions. design.md §4. -->
+    <style name="PxShape.None" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">0dp</item>
+    </style>
+
+    <style name="PxDialogTitle" parent="MaterialAlertDialog.MaterialComponents.Title.Text">
+        <item name="android:textColor">@color/px_ink</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">0.14</item>
-        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:textSize">@dimen/px_text_heading</item>
     </style>
 
-    <style name="MenuFieldLabel">
-        <item name="android:textColor">@color/text_secondary</item>
-        <item name="android:textSize">12sp</item>
+    <style name="PxDialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/px_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="shapeAppearanceOverlay">@style/PxShape.None</item>
     </style>
 
-    <!-- The tappable header of a collapsed chip group.
-         Replaces a horizontally scrolling row of chips. Six engines and six
-         factors do not fit the overlay's width, so half of every group used to
-         live off the right edge behind a scroll gesture nothing announced -
-         including, after this round, the two new panels. Collapsed, a group is
-         one line that states what is selected; open, it wraps and shows
-         everything at once with nothing off screen. -->
+    <!--
+        ===== TYPE =====
+
+        Three faces with three jobs, per design.md §3, and the division is not
+        decorative: Press Start 2P and Silkscreen have no CJK coverage at all,
+        so any Chinese set in them falls back to the system sans mid-string and
+        you get two faces inside one word. The rule "English and numerals form
+        their own block, never interleaved with Chinese in a line" is therefore
+        a constraint, not a preference - it is the only arrangement where the
+        fallback never fires.
+    -->
+
+    <!-- The wordmark and any large numeral. Square-advance, so anything set in
+         it is as wide as its character count; see px_text_wordmark. -->
+    <style name="PxWordmark">
+        <item name="android:fontFamily">@font/press_start_2p</item>
+        <!-- Press Start 2P has lowercase, and it is the weakest part of the
+             face: the x-height glyphs lose two of their five rows and stop
+             looking like the same alphabet as the caps beside them. The mock
+             sets every word in it upper case for that reason. -->
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/px_ink</item>
+        <item name="android:textSize">@dimen/px_text_wordmark</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <!-- Parameters and machine readouts: ABI, core name, frame counts. -->
+    <style name="PxMeta">
+        <item name="android:fontFamily">@font/silkscreen</item>
+        <item name="android:textColor">@color/px_body_mid</item>
+        <item name="android:textSize">@dimen/px_text_meta</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="PxMetaLabel" parent="PxMeta">
+        <item name="android:textSize">@dimen/px_text_micro</item>
+        <item name="android:letterSpacing">0.08</item>
+    </style>
+
+    <!-- Chinese. The system sans at its heaviest weight; there is no CJK pixel
+         face here (see design.md §8.4 - the ones that exist are megabytes and
+         would have to be self-hosted). -->
+    <style name="PxDisplay">
+        <item name="android:textColor">@color/px_ink</item>
+        <item name="android:textSize">@dimen/px_text_display</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <style name="PxHeading">
+        <item name="android:textColor">@color/px_ink</item>
+        <item name="android:textSize">@dimen/px_text_heading</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="PxBody">
+        <item name="android:textColor">@color/px_body</item>
+        <item name="android:textSize">@dimen/px_text_body</item>
+    </style>
+
+    <!--
+        ===== COMPONENTS =====
+    -->
+
+    <!-- A section eyebrow inside the overlay: Silkscreen, letter-spaced, mute.
+         It names a group; it must not compete with the controls in it. -->
+    <style name="MenuSectionLabel" parent="PxMetaLabel">
+        <item name="android:textStyle">bold</item>
+        <item name="android:layout_marginBottom">@dimen/px_gap_tight</item>
+    </style>
+
+    <style name="MenuFieldLabel" parent="PxBody">
+        <item name="android:textSize">@dimen/px_text_meta</item>
+    </style>
+
     <style name="MenuExpanderRow">
         <item name="android:orientation">horizontal</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">40dp</item>
+        <item name="android:minHeight">@dimen/px_row_min</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:background">@drawable/bg_menu_expander</item>
@@ -45,25 +172,55 @@
         <item name="android:paddingEnd">6dp</item>
     </style>
 
-    <style name="MenuExpanderTitle">
-        <item name="android:textColor">@color/text_secondary</item>
-        <item name="android:textSize">12sp</item>
+    <style name="MenuExpanderTitle" parent="PxBody">
+        <item name="android:textColor">@color/px_ink</item>
+        <item name="android:textStyle">bold</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
     </style>
 
-    <!-- The current selection, at the end of the row. This is the whole reason
-         a collapsed group is usable: it has to answer "what is on" without
-         being opened. -->
-    <style name="MenuExpanderValue">
-        <item name="android:textColor">@color/primary</item>
-        <item name="android:textSize">12sp</item>
+    <!--
+        The current selection, at the end of the row. This is the whole reason a
+        collapsed group is usable: it has to answer "what is on" without being
+        opened.
+
+        Silkscreen, because these values are all engine names, factors and mask
+        types - "ESPCN HQ", "4x" - which is exactly the metadata role, and the
+        two that are Chinese fall back cleanly because they are whole strings
+        rather than words inside an English one.
+    -->
+    <style name="MenuExpanderValue" parent="PxMeta">
+        <item name="android:textColor">@color/px_primary</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:gravity">end</item>
+        <item name="android:gravity">end|center_vertical</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
+        <!--
+            IT SHRINKS RATHER THAN TRUNCATES. "Pixel Edge Reconstruction" does
+            not fit on one line beside its own label, and ellipsizing it in
+            Silkscreen produced "PIXEL EDGE RECONSTR_" - that face draws its
+            ellipsis as a single baseline bar, so a clipped value reads as a
+            typo rather than as a value that was clipped. The row exists to
+            answer "what is on" without being opened; a name it cannot finish
+            saying is the one failure it cannot afford.
+
+            autoSize needs a bounded width and a line cap, and this style has
+            both: 0dp with a weight, maxLines 1. textSize is dropped because
+            autoSize ignores it - the ceiling is autoSizeMaxTextSize.
+        -->
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">9sp</item>
+        <item name="android:autoSizeMaxTextSize">@dimen/px_text_body</item>
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">wrap_content</item>
+        <!--
+            A FIXED height, because autosize needs one. The platform docs say
+            outright not to combine autosizing with wrap_content, and this is
+            why: with no bounded box to measure into, the first pass picks a
+            conservative size and short values like "N/A" come out smaller than
+            the label they sit beside - the readout quietly shrinking on the
+            rows that had nothing wrong with them.
+        -->
+        <item name="android:layout_height">28dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:layout_marginStart">8dp</item>
     </style>
@@ -74,9 +231,95 @@
         <item name="android:gravity">center_vertical</item>
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">30dp</item>
+        <item name="android:minHeight">32dp</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:background">@drawable/bg_settings_row</item>
+    </style>
+
+    <!--
+        A choice chip. Square corners and a full-weight border, so a selected
+        chip is a solid orange block rather than a tinted lozenge.
+    -->
+    <style name="PxChip" parent="Widget.MaterialComponents.Chip.Choice">
+        <item name="chipCornerRadius">0dp</item>
+        <item name="chipStrokeWidth">@dimen/px_stroke_bold</item>
+        <item name="chipStrokeColor">@color/chip_stroke_color</item>
+        <item name="chipBackgroundColor">@color/chip_bg_color</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipMinHeight">38dp</item>
+        <item name="android:textAppearance">@style/PxChipText</item>
+        <item name="rippleColor">@android:color/transparent</item>
+        <item name="shapeAppearanceOverlay">@style/PxShape.None</item>
+    </style>
+
+    <!--
+        The chip's type has to come through a textAppearance, not through
+        android:fontFamily on the style above.
+
+        Chip applies its own TextAppearance to the internal text drawable after
+        reading the style, so a fontFamily set alongside it is read and then
+        overwritten - which is why "1x".."6x" came out in the system sans while
+        every other numeral on screen was Silkscreen. Routing it through the
+        appearance puts it on the same path the widget uses itself.
+    -->
+    <style name="PxChipText" parent="TextAppearance.MaterialComponents.Chip">
+        <item name="android:fontFamily">@font/silkscreen</item>
+        <item name="fontFamily">@font/silkscreen</item>
+        <item name="android:textSize">@dimen/px_text_body</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/chip_text_color</item>
+    </style>
+
+    <!--
+        ===== BUTTONS =====
+
+        Everything below is applied to androidx.appcompat.widget.AppCompatButton
+        rather than to a bare <Button>, on purpose.
+
+        A Material theme swaps every <Button> in every layout for a
+        MaterialButton behind your back, and MaterialButton owns its own
+        background: it has a corner radius, its own insets, a ripple, and it
+        logs a warning and discards android:background if you try to give it
+        one. Since the whole look here IS the background - a flat fill with an
+        offset shadow rectangle behind it - naming AppCompatButton explicitly
+        is the difference between this design and a rounded orange pill.
+    -->
+    <style name="PxActionButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_settings_row</item>
+        <item name="android:textColor">@color/px_primary</item>
+        <item name="android:textSize">@dimen/px_text_body</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="PxOutlineButton" parent="PxActionButton">
+        <item name="android:background">@drawable/bg_btn_outline</item>
+        <item name="android:textColor">@color/px_ink</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+    </style>
+
+    <!--
+        The one big action. Its stateListAnimator and its background are two
+        halves of one gesture and neither works alone - see press_sink.xml.
+    -->
+    <style name="PxPrimaryButton">
+        <item name="android:background">@drawable/bg_btn_primary</item>
+        <item name="android:stateListAnimator">@animator/press_sink</item>
+        <item name="android:textColor">@color/px_canvas</item>
+        <item name="android:textSize">@dimen/px_text_heading</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0.02</item>
+        <item name="android:gravity">center</item>
     </style>
 </resources>

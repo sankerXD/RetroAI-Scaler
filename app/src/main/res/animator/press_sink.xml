@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Press feedback for a hard-shadowed button: it moves px_press down and right,
+  into its own shadow.
+
+  Not a scale, which is what this was. A button that shrinks is a soft, elastic
+  gesture and the only one Material offers for free; the whole point of the
+  shadow being a solid offset rectangle is that the press has somewhere to go.
+
+  Duration 0 in both directions, deliberately. design.md §6: every animation
+  here is frame-stepped with no easing curve, and a 90ms glide between two
+  positions is the easing curve.
+
+  The background does the other half - see the pressed state in
+  bg_btn_primary.xml, which pulls the shadow back by the same px_press so it
+  stays put on screen while the view slides over it.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <set>
+            <objectAnimator
+                android:duration="0"
+                android:propertyName="translationX"
+                android:valueTo="@dimen/px_press"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="0"
+                android:propertyName="translationY"
+                android:valueTo="@dimen/px_press"
+                android:valueType="floatType" />
+        </set>
+    </item>
+    <item>
+        <set>
+            <objectAnimator
+                android:duration="0"
+                android:propertyName="translationX"
+                android:valueTo="0dp"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="0"
+                android:propertyName="translationY"
+                android:valueTo="0dp"
+                android:valueType="floatType" />
+        </set>
+    </item>
+</selector>

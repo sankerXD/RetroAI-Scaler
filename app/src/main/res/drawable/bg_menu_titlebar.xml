@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The overlay's title strip: solid ink running the full width of the panel,
+     so the panel reads as a window with a chrome bar rather than as a card
+     that happens to have a heading. design.md 1f. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/px_ink" />
+</shape>

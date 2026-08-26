@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark with the engine stopped: the tile drains, the border stays. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <path
+        android:fillColor="#F8F4F0"
+        android:pathData="M0,0h200v200h-200z" />
+
+    <path
+        android:fillColor="#201515"
+        android:fillType="evenOdd"
+        android:pathData="M0,0h200v200h-200zM16,16v168h168v-168z" />
+
+    <path
+        android:fillColor="#C5C0B1"
+        android:pathData="M52,42h16v16h-16zM72,42h16v16h-16zM92,42h16v16h-16zM112,42h16v16h-16zM132,42h16v16h-16zM52,62h16v16h-16zM132,62h16v16h-16zM52,82h16v16h-16zM132,82h16v16h-16zM52,102h16v16h-16zM72,102h16v16h-16zM92,102h16v16h-16zM112,102h16v16h-16zM52,122h16v16h-16zM112,122h16v16h-16zM52,142h16v16h-16zM112,142h16v16h-16zM132,142h16v16h-16z" />
+</vector>

@@ -1,8 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A cartridge. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-        android:pathData="M7,7h10a5,5 0,0 1,5 5v1a4,4 0,0 1,-7.2 2.4L15,14h-6l-0.3,0.4A4,4 0,0 1,2 13v-1a5,5 0,0 1,5 -5zM7,9a3,3 0,0 0,-3 3v1a2,2 0,0 0,3.6 1.2L8,13.6V12h8v1.6l0.4,0.6A2,2 0,0 0,20 13v-1a3,3 0,0 0,-3 -3z" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M6,10h1.2v1.2H8.4v1.2H7.2v1.2H6v-1.2H4.8v-1.2H6zM16,10.4h1.4v1.4h-1.4zM18,12.4h1.4v1.4h-1.4z" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@color/text_label">
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,0h18v3h-18zM3,3h3v3h-3zM18,3h3v3h-3zM3,6h3v3h-3zM9,6h6v3h-6zM18,6h3v3h-3zM3,9h3v3h-3zM9,9h6v3h-6zM18,9h3v3h-3zM3,12h3v3h-3zM18,12h3v3h-3zM0,15h24v3h-24zM0,18h3v3h-3zM6,18h12v3h-12zM21,18h3v3h-3zM0,21h24v3h-24z" />
 </vector>

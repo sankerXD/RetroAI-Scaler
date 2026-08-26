@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same rule on a stopped screen, where nothing is at full contrast. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="line">
+    <stroke
+        android:width="@dimen/px_stroke_bold"
+        android:color="@color/px_mute"
+        android:dashWidth="6dp"
+        android:dashGap="6dp" />
+</shape>

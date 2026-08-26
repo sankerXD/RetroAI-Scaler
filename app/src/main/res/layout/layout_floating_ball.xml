@@ -1,32 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The handle, sitting over the game.
+
+  A square now, not a circle - the file name is the last trace of the old
+  shape. On an orange block the label and the counter both go cream: the AI
+  and the frame rate are the two things this thing has to say, and on the one
+  surface in the whole app that is a solid accent, saying them in the accent
+  would have made them invisible.
+-->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/floatingBallRoot"
-    android:layout_width="56dp"
-    android:layout_height="56dp"
+    android:layout_width="52dp"
+    android:layout_height="52dp"
     android:background="@drawable/bg_floating_ball"
     android:clickable="true"
     android:focusable="true">
 
     <TextView
         android:id="@+id/tvBallLabel"
+        style="@style/PxWordmark"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
+        android:layout_marginBottom="10dp"
         android:text="AI"
-        android:textColor="@color/primary"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:textColor="@color/px_canvas"
+        android:textSize="13sp" />
 
-    <!-- Mini FPS / Latency Badge -->
     <TextView
         android:id="@+id/tvBallFps"
+        style="@style/PxMeta"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="6dp"
+        android:layout_marginBottom="7dp"
         android:text="60"
-        android:textColor="@color/accent_green"
-        android:textSize="9sp"
+        android:textColor="@color/px_canvas"
+        android:textSize="10sp"
         android:textStyle="bold" />
 
 </FrameLayout>

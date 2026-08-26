@@ -1,521 +1,574 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  Retro AI 控制中心 - the in-game panel. design.md 1f.
+
+  THE ROOT IS NO LONGER THE SCROLLVIEW. The title bar is a solid ink strip that
+  has to run the full width of the panel, edge to edge, and a scroll view that
+  is also the panel has padding on it - so the bar could only ever have been
+  inset by that padding, which is a heading with a margin rather than a window
+  with chrome. Splitting them lets the bar reach the border and keeps the
+  scrolling on the part that scrolls.
+
+  It is an opaque cream panel over a game frame, which is a real change: the
+  old one was a 95%-alpha near-black sheet that worked because whatever was
+  behind it was darker still. Cream at that alpha takes the game's colour
+  through it and stops being cream, so this one is solid, and its separation
+  from the picture comes from the 4dp ink border and the dark hard shadow
+  instead - see bg_floating_menu.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:background="@drawable/bg_floating_menu"
-    android:padding="14dp"
-    android:scrollbars="none">
+    android:orientation="vertical">
 
+    <!--
+        Title bar. Inset by the frame on every side and by NOTHING else, so the
+        ink runs corner to corner inside the border.
+
+        The end margin was px_card_pad_end, which is the card padding plus the
+        shadow - a content inset, borrowed for a piece of chrome. That left the
+        bar stopping short of the frame on the right, and over a game frame a
+        black strip with cream showing past the end of it does not read as a
+        margin, it reads as a bar that failed to draw.
+    -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:layout_marginStart="@dimen/px_stroke_icon"
+        android:layout_marginTop="@dimen/px_stroke_icon"
+        android:layout_marginEnd="@dimen/px_panel_inset_end"
+        android:background="@drawable/bg_menu_titlebar"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="8dp">
 
-        <RelativeLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <TextView
-                android:id="@+id/tvMenuTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/menu_title"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <ImageView
-                android:id="@+id/btnCloseMenu"
-                android:layout_width="26dp"
-                android:layout_height="26dp"
-                android:layout_alignParentEnd="true"
-                android:padding="4dp"
-                android:src="@android:drawable/ic_menu_close_clear_cancel"
-                app:tint="@color/text_secondary" />
-        </RelativeLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_menu_section"
-            android:orientation="vertical"
-            android:padding="12dp">
-
-            <TextView
-                style="@style/MenuSectionLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/menu_section_picture" />
-
-            <!-- The master switch leads the section it governs. It used to sit
-                 between two chip rows, which put "how far to reconstruct"
-                 above "reconstruct at all". -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/menu_enable_ai"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp" />
-
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/switchAiEnable"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/rowScaleHeader"
-                style="@style/MenuExpanderRow"
-                android:layout_marginTop="8dp">
-
-                <TextView
-                    style="@style/MenuExpanderTitle"
-                    android:text="@string/menu_group_scale" />
-
-                <TextView
-                    android:id="@+id/tvScaleValue"
-                    style="@style/MenuExpanderValue" />
-
-                <ImageView
-                    android:id="@+id/icScaleChevron"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_chevron_down" />
-            </LinearLayout>
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/chipGroupScale"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:visibility="gone"
-                app:singleLine="false"
-                app:singleSelection="true">
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipScale1x"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="1x"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipScale2x"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="2x"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipScale3x"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="3x"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipScale4x"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="4x"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-<com.google.android.material.chip.Chip
-                    android:id="@+id/chipScale5x"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="5x"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipScale6x"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="6x"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-            </com.google.android.material.chip.ChipGroup>
-
-            <LinearLayout
-                android:id="@+id/rowEngineHeader"
-                style="@style/MenuExpanderRow"
-                android:layout_marginTop="8dp">
-
-                <TextView
-                    style="@style/MenuExpanderTitle"
-                    android:text="@string/menu_group_engine" />
-
-                <TextView
-                    android:id="@+id/tvEngineValue"
-                    style="@style/MenuExpanderValue" />
-
-                <ImageView
-                    android:id="@+id/icEngineChevron"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_chevron_down" />
-            </LinearLayout>
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/chipGroupEngine"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:visibility="gone"
-                app:singleLine="false"
-                app:singleSelection="true">
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipEnginePixelEdge"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="@string/engine_pixel_edge"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipEngineHd2d"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/engine_hd2d"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipEngineShader"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/engine_shader"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipEngineEspcnFast"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ESPCN Fast"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipEngineEspcnHq"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ESPCN HQ"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipEngineEspcnUltra"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ESPCN Ultra"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-            </com.google.android.material.chip.ChipGroup>
-        </LinearLayout>
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_menu_section"
-            android:orientation="vertical"
-            android:padding="12dp">
-
-            <TextView
-                style="@style/MenuSectionLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/menu_section_retro" />
-
-            <TextView
-                android:id="@+id/tvScanlineLabel"
-                style="@style/MenuFieldLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-
-            <SeekBar
-                android:id="@+id/seekbarScanline"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="100"
-                android:progress="0" />
-
-            <LinearLayout
-                android:id="@+id/rowMaskHeader"
-                style="@style/MenuExpanderRow"
-                android:layout_marginTop="10dp">
-
-                <TextView
-                    style="@style/MenuExpanderTitle"
-                    android:text="@string/menu_group_mask" />
-
-                <TextView
-                    android:id="@+id/tvMaskValue"
-                    style="@style/MenuExpanderValue" />
-
-                <ImageView
-                    android:id="@+id/icMaskChevron"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_chevron_down" />
-            </LinearLayout>
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/chipGroupMask"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:visibility="gone"
-                app:singleLine="false"
-                app:singleSelection="true">
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipMaskNone"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="@string/mask_none"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipMaskAperture"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mask_aperture"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipMaskShadow"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mask_shadow"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipMaskSlot"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mask_slot"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipMaskLcdDmg"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mask_lcd_dmg"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipMaskLcdGbc"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mask_lcd_gbc"
-                    android:textColor="@color/chip_text_color"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_bg_color"
-                    app:chipStrokeColor="@color/chip_stroke_color"
-                    app:chipStrokeWidth="1.5dp" />
-            </com.google.android.material.chip.ChipGroup>
-
-            <!-- The strength of whichever glass is selected, directly under the
-                 row that selects it. It used to sit above, next to the scanline
-                 slider, which put a control between its own label's subject and
-                 the thing it acts on. -->
-            <TextView
-                android:id="@+id/tvLcdGridLabel"
-                style="@style/MenuFieldLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp" />
-
-            <SeekBar
-                android:id="@+id/seekbarLcdGrid"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="100"
-                android:progress="15" />
-
-        <!--
-            Panel-only controls. Hidden entirely rather than greyed out: unlike
-            the AI scale chips - which stay live because a reconstruction factor
-            still means something to a person weighing it - "how bright is the
-            room reflecting off the glass" means nothing at all without glass.
-        -->
-        <LinearLayout
-            android:id="@+id/groupPanelControls"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/tvPanelGlareLabel"
-                style="@style/MenuFieldLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" />
-
-            <SeekBar
-                android:id="@+id/seekbarPanelGlare"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="100"
-                android:progress="35" />
-
-            <TextView
-                android:id="@+id/tvPanelGhostLabel"
-                style="@style/MenuFieldLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" />
-
-            <SeekBar
-                android:id="@+id/seekbarPanelGhost"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="100"
-                android:progress="0" />
-        </LinearLayout>
-        </LinearLayout>
+        <View
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:background="@color/px_primary" />
 
         <TextView
-            android:id="@+id/tvPerformanceHud"
+            android:id="@+id/tvMenuTitle"
+            style="@style/PxHeading"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:text="@string/menu_title"
+            android:textColor="@color/px_canvas" />
+
+        <ImageView
+            android:id="@+id/btnCloseMenu"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:contentDescription="@null"
+            android:padding="6dp"
+            android:src="@drawable/ic_close_px" />
+    </LinearLayout>
+
+    <!--
+        0dp + weight, not wrap_content.
+
+        The overlay's window is a FIXED height (85% of the screen), so a panel
+        that wraps its content sizes itself to the content and then sits
+        somewhere inside a window bigger than it is - which is why it came out
+        short of the frame with the last section cut off rather than scrolled.
+        Filling the window and letting the scroll area take what the title bar
+        does not is the arrangement where "clipped" and "scrollable" are the
+        same edge.
+    -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingStart="@dimen/px_card_pad"
+        android:paddingTop="@dimen/px_card_pad"
+        android:paddingEnd="@dimen/px_card_pad_end"
+        android:paddingBottom="@dimen/px_card_pad_end"
+        android:scrollbars="none">
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_menu_hud"
-            android:fontFamily="monospace"
-            android:padding="8dp"
-            android:text="FPS --   CAPTURE --   AI --   TOTAL --"
-            android:textColor="@color/text_secondary"
-            android:textSize="10sp" />
+            android:orientation="vertical">
 
-        <!--
-            HIDDEN. Developer diagnostic, not a player-facing control: it
-            reports the inference cost with contention removed, which nobody
-            outside this repository has a use for, and it freezes the enhanced
-            picture for three seconds to do it.
+            <!-- ===== 画面 ===== -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_menu_section"
+                android:orientation="vertical"
+                android:padding="@dimen/px_card_pad">
 
-            Kept in the tree rather than deleted because the numbers behind it
-            are the only ones comparable across consoles, and the next time
-            that question comes up the answer should be a visibility flip
-            rather than a rewrite. Set visibility="visible" to bring it back;
-            everything behind it is still wired and still updating.
-        -->
-        <Button
-            android:id="@+id/btnCalibrateAi"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="38dp"
-            android:layout_marginTop="6dp"
-            android:text="@string/menu_calibrate"
-            android:textColor="@color/primary"
-            android:textSize="12sp"
-            android:visibility="gone"
-            app:strokeColor="@color/primary" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/btnStopService"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:layout_marginTop="10dp"
-            android:text="@string/menu_stop_service"
-            android:textColor="@color/accent_red"
-            android:textSize="13sp"
-            app:strokeColor="@color/accent_red" />
+                    <TextView
+                        style="@style/MenuSectionLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="0dp"
+                        android:text="@string/menu_section_picture" />
 
-    </LinearLayout>
-</ScrollView>
+                    <!-- The rule that finishes the eyebrow, per 1f: a heading
+                         and a bar, so the group has a visible top edge without
+                         needing a box drawn round it. -->
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/px_stroke_bold"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@color/px_mute" />
+                </LinearLayout>
+
+                <!-- The master switch leads the section it governs. It used to
+                     sit between two chip rows, which put "how far to
+                     reconstruct" above "reconstruct at all". -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/px_gap_tight"
+                    android:gravity="center_vertical"
+                    android:minHeight="@dimen/px_row_min"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/PxHeading"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/menu_enable_ai"
+                        android:textSize="@dimen/px_text_body" />
+
+                    <!--
+                        useMaterialThemeColors="false" is what lets the track
+                        and thumb below actually take effect. SwitchMaterial
+                        otherwise installs its own thumb and track tint lists
+                        in the constructor, and a ColorStateList applied over
+                        these drawables repaints the border along with the
+                        fill - which turns a bordered block back into a
+                        featureless lozenge.
+                    -->
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchAiEnable"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:thumb="@drawable/switch_thumb_px"
+                        app:track="@drawable/switch_track_px"
+                        app:useMaterialThemeColors="false" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowScaleHeader"
+                    style="@style/MenuExpanderRow"
+                    android:layout_marginTop="@dimen/px_gap_tight">
+
+                    <TextView
+                        style="@style/MenuExpanderTitle"
+                        android:text="@string/menu_group_scale" />
+
+                    <TextView
+                        android:id="@+id/tvScaleValue"
+                        style="@style/MenuExpanderValue" />
+
+                    <ImageView
+                        android:id="@+id/icScaleChevron"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginStart="@dimen/px_gap_tight"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_down"
+                        app:tint="@color/px_ink" />
+                </LinearLayout>
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipGroupScale"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/px_gap_tight"
+                    android:visibility="gone"
+                    app:singleLine="false"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipScale1x"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="1x" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipScale2x"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="2x" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipScale3x"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="3x" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipScale4x"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="4x" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipScale5x"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="5x" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipScale6x"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="6x" />
+                </com.google.android.material.chip.ChipGroup>
+
+                <LinearLayout
+                    android:id="@+id/rowEngineHeader"
+                    style="@style/MenuExpanderRow"
+                    android:layout_marginTop="@dimen/px_gap_tight">
+
+                    <TextView
+                        style="@style/MenuExpanderTitle"
+                        android:text="@string/menu_group_engine" />
+
+                    <TextView
+                        android:id="@+id/tvEngineValue"
+                        style="@style/MenuExpanderValue" />
+
+                    <ImageView
+                        android:id="@+id/icEngineChevron"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginStart="@dimen/px_gap_tight"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_down"
+                        app:tint="@color/px_ink" />
+                </LinearLayout>
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipGroupEngine"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/px_gap_tight"
+                    android:visibility="gone"
+                    app:singleLine="false"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipEnginePixelEdge"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="@string/engine_pixel_edge" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipEngineHd2d"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/engine_hd2d" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipEngineShader"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/engine_shader" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipEngineEspcnFast"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ESPCN Fast" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipEngineEspcnHq"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ESPCN HQ" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipEngineEspcnUltra"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ESPCN Ultra" />
+                </com.google.android.material.chip.ChipGroup>
+            </LinearLayout>
+
+            <!-- ===== 复古质感模拟 ===== -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/px_gap"
+                android:background="@drawable/bg_menu_section"
+                android:orientation="vertical"
+                android:padding="@dimen/px_card_pad">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/MenuSectionLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="0dp"
+                        android:text="@string/menu_section_retro" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/px_stroke_bold"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@color/px_mute" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvScanlineLabel"
+                    style="@style/MenuFieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/px_gap_tight" />
+
+                <SeekBar
+                    android:id="@+id/seekbarScanline"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressDrawable="@drawable/seekbar_track_px"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/seekbar_thumb_px" />
+
+                <LinearLayout
+                    android:id="@+id/rowMaskHeader"
+                    style="@style/MenuExpanderRow"
+                    android:layout_marginTop="@dimen/px_gap">
+
+                    <TextView
+                        style="@style/MenuExpanderTitle"
+                        android:text="@string/menu_group_mask" />
+
+                    <TextView
+                        android:id="@+id/tvMaskValue"
+                        style="@style/MenuExpanderValue" />
+
+                    <ImageView
+                        android:id="@+id/icMaskChevron"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginStart="@dimen/px_gap_tight"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_down"
+                        app:tint="@color/px_ink" />
+                </LinearLayout>
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipGroupMask"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/px_gap_tight"
+                    android:visibility="gone"
+                    app:singleLine="false"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipMaskNone"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="@string/mask_none" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipMaskAperture"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/mask_aperture" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipMaskShadow"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/mask_shadow" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipMaskSlot"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/mask_slot" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipMaskLcdDmg"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/mask_lcd_dmg" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipMaskLcdGbc"
+                        style="@style/PxChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/mask_lcd_gbc" />
+                </com.google.android.material.chip.ChipGroup>
+
+                <!-- The strength of whichever glass is selected, directly under
+                     the row that selects it. It used to sit above, next to the
+                     scanline slider, which put a control between its own
+                     label's subject and the thing it acts on. -->
+                <TextView
+                    android:id="@+id/tvLcdGridLabel"
+                    style="@style/MenuFieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/px_gap" />
+
+                <SeekBar
+                    android:id="@+id/seekbarLcdGrid"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:max="100"
+                    android:progress="15"
+                    android:progressDrawable="@drawable/seekbar_track_px"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/seekbar_thumb_px" />
+
+                <!--
+                    Panel-only controls. Hidden entirely rather than greyed out:
+                    unlike the AI scale chips - which stay live because a
+                    reconstruction factor still means something to a person
+                    weighing it - "how bright is the room reflecting off the
+                    glass" means nothing at all without glass.
+                -->
+                <LinearLayout
+                    android:id="@+id/groupPanelControls"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvPanelGlareLabel"
+                        style="@style/MenuFieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/px_gap" />
+
+                    <SeekBar
+                        android:id="@+id/seekbarPanelGlare"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:max="100"
+                        android:progress="35"
+                        android:progressDrawable="@drawable/seekbar_track_px"
+                        android:splitTrack="false"
+                        android:thumb="@drawable/seekbar_thumb_px" />
+
+                    <TextView
+                        android:id="@+id/tvPanelGhostLabel"
+                        style="@style/MenuFieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/px_gap" />
+
+                    <SeekBar
+                        android:id="@+id/seekbarPanelGhost"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/seekbar_track_px"
+                        android:splitTrack="false"
+                        android:thumb="@drawable/seekbar_thumb_px" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!--
+                The readout. Inverted, because it is the one part of the panel
+                that reports rather than controls - and Silkscreen, because
+                every character in it is a number or an English abbreviation.
+            -->
+            <TextView
+                android:id="@+id/tvPerformanceHud"
+                style="@style/PxMeta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/px_gap"
+                android:background="@drawable/bg_menu_hud"
+                android:padding="10dp"
+                android:text="FPS --   CAPTURE --   AI --   TOTAL --"
+                android:textColor="@color/px_canvas"
+                android:textSize="@dimen/px_text_micro" />
+
+            <!--
+                HIDDEN. Developer diagnostic, not a player-facing control: it
+                reports the inference cost with contention removed, which nobody
+                outside this repository has a use for, and it freezes the
+                enhanced picture for three seconds to do it.
+
+                Kept in the tree rather than deleted because the numbers behind
+                it are the only ones comparable across consoles, and the next
+                time that question comes up the answer should be a visibility
+                flip rather than a rewrite.
+            -->
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnCalibrateAi"
+                style="@style/PxOutlineButton"
+                android:layout_width="match_parent"
+                android:layout_marginTop="@dimen/px_gap_tight"
+                android:text="@string/menu_calibrate"
+                android:visibility="gone" />
+
+            <!--
+                Stop. Solid ink, and no orange: this panel has already spent the
+                accent on the switch that says the AI is on, and a stop control
+                that is the brightest thing in the window is a stop control
+                inviting the press.
+            -->
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnStopService"
+                style="@style/PxPrimaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/px_row_min"
+                android:layout_marginTop="@dimen/px_gap"
+                android:background="@drawable/bg_btn_secondary"
+                android:text="@string/menu_stop_service"
+                android:textSize="@dimen/px_text_body" />
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

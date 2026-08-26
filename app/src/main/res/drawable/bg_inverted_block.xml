@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solid ink, for text that has to be read as an alarm.
+
+  This palette has no red and no amber, and bolting one on would have put a
+  third accent on a page whose structure assumes one. design.md 1i solves the
+  same problem the same way: the error toast is not a red toast, it is an
+  INVERTED one. Severity here is a surface, not a hue.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/px_ink" />
+    <padding
+        android:left="10dp"
+        android:top="8dp"
+        android:right="10dp"
+        android:bottom="8dp" />
+</shape>

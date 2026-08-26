@@ -2,33 +2,50 @@
 <!--
   The same button while the engine is running, when it means "stop".
 
-  Same construction as the accent one so the lift does not disappear along with
-  the colour - only the rim is dimmer, because a stop control should not be the
-  brightest thing on the page.
+  Solid ink with a mute shadow, and NO orange anywhere: on the running screen
+  the accent has already been spent on the status lamp and the word "running",
+  and design.md §2 allows it exactly once per screen. A stop control that is
+  the brightest thing on the page is also just wrong - it invites the press.
+
+  Ink needs no border; it is its own edge.
 -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#33FFFFFF">
-    <item>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
         <layer-list>
-            <item>
+            <item
+                android:left="@dimen/px_shadow_bold"
+                android:top="@dimen/px_shadow_bold"
+                android:right="@dimen/px_press"
+                android:bottom="@dimen/px_press">
                 <shape android:shape="rectangle">
-                    <gradient
-                        android:angle="270"
-                        android:endColor="#1B212C"
-                        android:startColor="#2A3342"
-                        android:type="linear" />
-                    <corners android:radius="14dp" />
+                    <solid android:color="@color/px_mute" />
                 </shape>
             </item>
-            <item>
+            <item
+                android:right="@dimen/px_shadow_bold"
+                android:bottom="@dimen/px_shadow_bold">
                 <shape android:shape="rectangle">
-                    <solid android:color="#00000000" />
-                    <corners android:radius="14dp" />
-                    <stroke
-                        android:width="1.5dp"
-                        android:color="#4DFFFFFF" />
+                    <solid android:color="@color/px_ink" />
                 </shape>
             </item>
         </layer-list>
     </item>
-</ripple>
+    <item>
+        <layer-list>
+            <item
+                android:left="@dimen/px_shadow_bold"
+                android:top="@dimen/px_shadow_bold">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/px_mute" />
+                </shape>
+            </item>
+            <item
+                android:right="@dimen/px_shadow_bold"
+                android:bottom="@dimen/px_shadow_bold">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/px_ink" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

@@ -1,9 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/surface_floating" />
-    <corners android:radius="18dp" />
-    <stroke
-        android:width="1.5dp"
-        android:color="@color/surface_card_border" />
-</shape>
+<!--
+  The in-game panel.
+
+  A DARK hard shadow rather than the page's mute one: this floats over a game
+  frame, not over cream, and #c5c0b1 on an arbitrary picture is a light grey
+  smear. design.md §4 gives the dark-ground shadow its own value for exactly
+  this case.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:left="@dimen/px_shadow_bold"
+        android:top="@dimen/px_shadow_bold">
+        <shape android:shape="rectangle">
+            <solid android:color="#8C000000" />
+        </shape>
+    </item>
+    <item
+        android:right="@dimen/px_shadow_bold"
+        android:bottom="@dimen/px_shadow_bold">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/px_canvas" />
+            <stroke
+                android:width="@dimen/px_stroke_icon"
+                android:color="@color/px_ink" />
+        </shape>
+    </item>
+</layer-list>

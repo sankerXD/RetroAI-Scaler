@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 13+ themed icons. The system tints this layer with the wallpaper
+  palette and supplies its own background, so the glyph is drawn in flat white
+  and the orange is dropped - a themed icon that kept its own brand colour
+  would be the one icon on the home screen ignoring the theme.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="216"
+    android:viewportHeight="216">
+
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M79,73h10v10h-10zM91,73h10v10h-10zM103,73h10v10h-10zM115,73h10v10h-10zM127,73h10v10h-10zM79,85h10v10h-10zM127,85h10v10h-10zM79,97h10v10h-10zM127,97h10v10h-10zM79,109h10v10h-10zM91,109h10v10h-10zM103,109h10v10h-10zM115,109h10v10h-10zM79,121h10v10h-10zM115,121h10v10h-10zM79,133h10v10h-10zM115,133h10v10h-10zM127,133h10v10h-10z" />
+</vector>

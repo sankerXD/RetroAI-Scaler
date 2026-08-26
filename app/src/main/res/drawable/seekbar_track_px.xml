@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The slider. A bordered trough with a flat orange fill - no rounded caps, no
+  gradient, and no secondary progress layer.
+
+  The design draws this as eight discrete blocks (1f, 1k) rather than a
+  continuous bar. A ProgressBar cannot be made to step without owning its own
+  drawing, and these are continuous values - scanline strength, glare - where
+  eight stops would be a real loss of control, so this is the one place the
+  translation keeps the bar and takes the square edges only.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/px_canvas" />
+            <stroke
+                android:width="@dimen/px_stroke"
+                android:color="@color/px_ink" />
+            <size android:height="18dp" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <solid android:color="@color/px_primary" />
+                <stroke
+                    android:width="@dimen/px_stroke"
+                    android:color="@color/px_ink" />
+                <size android:height="18dp" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The handle once it is tucked against an edge.
+
+  Rectangular on all four corners, which is why bg_floating_edge_tab no longer
+  needs to know which edge it is docked on: a stadium has a curved side and a
+  flat one and had to be told, a rectangle reads the same either way.
+-->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/floatingEdgeTabRoot"
     android:layout_width="20dp"
     android:layout_height="72dp"
+    android:alpha="0.4"
     android:background="@drawable/bg_floating_edge_tab"
-    android:alpha="0.25"
     android:clickable="true"
     android:focusable="true">
 
     <View
-        android:layout_width="4dp"
+        android:layout_width="6dp"
         android:layout_height="32dp"
         android:layout_gravity="center"
         android:background="@drawable/bg_edge_tab_grip" />

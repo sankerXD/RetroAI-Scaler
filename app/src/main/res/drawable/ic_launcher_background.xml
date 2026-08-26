@@ -1,16 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adaptive icon, background layer: the slate field and the blue disc.
+  Adaptive icon, background layer: flat orange, edge to edge, and nothing else.
 
-  The disc is 58 across on a 108 canvas, and that number is the whole point.
-  Only the central 72 is guaranteed visible - the outer 18 on each side is bleed
-  that every launcher mask crops - so 80, which this started at, had its edges
-  cut off outright. 68 was not clipped but sat hard against the mask edge, which
-  reads as overflow just the same. 58 leaves the slate ring visible all the way
-  round, which is what the design is.
-
-  The disc lives here rather than in the foreground because the foreground has a
-  tighter budget still; only the white counter and the letter go there.
+  No border and no notched corner, which the square version of this mark has.
+  The outer 18 units on every side are bleed that the launcher's mask crops,
+  and it crops a different amount on every device - so a border drawn here is
+  a border of unpredictable width, and on a circular mask, no border at all.
+  Whatever the mask turns out to be, a full-bleed fill fills it.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -19,10 +15,6 @@
     android:viewportHeight="108">
 
     <path
-        android:fillColor="#343C48"
+        android:fillColor="#FF4F00"
         android:pathData="M0,0h108v108h-108z" />
-
-    <path
-        android:fillColor="#6DB3E8"
-        android:pathData="M54,54m-29,0a29,29 0,1 1,58 0a29,29 0,1 1,-58 0" />
 </vector>

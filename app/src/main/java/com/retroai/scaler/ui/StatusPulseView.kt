@@ -3,26 +3,29 @@ package com.retroai.scaler.ui
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
-import android.view.animation.LinearInterpolator
+import androidx.core.content.ContextCompat
+import com.retroai.scaler.R
+import kotlin.math.floor
 
 /**
- * The running/stopped state, as the largest thing on the screen.
+ * The running/stopped state, as a lamp.
  *
- * The main screen used to say this in a twelve-pixel dot beside a line of text,
- * and once everything is granted and configured that line is the only thing on
- * the screen with anything to report - the rest is a column of cards saying
- * "done". So a screen whose whole job at that moment is to tell you the engine
- * is alive was spending a third of its height on nothing.
+ * Was two antialiased rings expanding out of a radial bloom. Every part of
+ * that is a thing this design does not have: no circles, no gradients, no
+ * partial alpha, and no motion that lands between frames.
  *
- * Two rings expanding outward and fading, plus a soft core. It is deliberately
- * slow: this is an at-rest state, not a progress indicator, and something that
- * ticks quickly at the centre of a screen reads as waiting for you.
+ * What replaces it is design.md §6's own spec - a square halo stepping outward
+ * in six discrete frames, 1.6s a cycle. The stepping is the point. A smoothly
+ * expanding ring is a continuous quantity being displayed continuously; six
+ * positions with hard jumps between them is a counter, and a counter is what
+ * a piece of 8-bit hardware would have had.
+ *
+ * The lamp itself never moves or fades. It is the state; the halo is only its
+ * pulse, and on the stopped screen there is no halo at all - a lamp that
+ * keeps breathing while the engine is off is a lamp reporting the wrong thing.
  */
 class StatusPulseView @JvmOverloads constructor(
     context: Context,
@@ -30,16 +33,24 @@ class StatusPulseView @JvmOverloads constructor(
     defStyle: Int = 0
 ) : View(context, attrs, defStyle) {
 
-    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val fill = Paint().apply { isAntiAlias = false }
+    private val stroke = Paint().apply {
+        isAntiAlias = false
         style = Paint.Style.STROKE
     }
 
-    private var phase = 0f
+    private val accent = ContextCompat.getColor(context, R.color.px_primary)
+    private val ink = ContextCompat.getColor(context, R.color.px_ink)
+    private val mute = ContextCompat.getColor(context, R.color.px_mute)
+    private val idleEdge = ContextCompat.getColor(context, R.color.px_body)
+
+    private val border = resources.getDimension(R.dimen.px_stroke_icon)
+
+    /** Which of the six halo frames is showing. Never a fraction. */
+    private var frame = 0
     private var animator: ValueAnimator? = null
 
-    /** Accent while running, muted while stopped. */
+    /** Accent while running, mute while stopped. */
     var active: Boolean = false
         set(value) {
             if (field == value) return
@@ -48,18 +59,21 @@ class StatusPulseView @JvmOverloads constructor(
             invalidate()
         }
 
-    private var tint: Int = Color.parseColor("#00E676")
-    private var idleTint: Int = Color.parseColor("#3A4557")
-
     private fun start() {
         if (animator != null) return
-        animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 2600L
+        animator = ValueAnimator.ofFloat(0f, FRAMES.toFloat()).apply {
+            duration = 1600L
             repeatCount = ValueAnimator.INFINITE
-            interpolator = LinearInterpolator()
+            // No interpolator worth naming: the value is floored to a frame
+            // index on the way out, so easing it would only change how long
+            // each of the six frames is held, not how it moves between them.
+            interpolator = android.view.animation.LinearInterpolator()
             addUpdateListener {
-                phase = it.animatedValue as Float
-                invalidate()
+                val next = floor(it.animatedValue as Float).toInt().coerceIn(0, FRAMES - 1)
+                if (next != frame) {
+                    frame = next
+                    invalidate()
+                }
             }
             start()
         }
@@ -68,15 +82,13 @@ class StatusPulseView @JvmOverloads constructor(
     private fun stop() {
         animator?.cancel()
         animator = null
-        phase = 0f
+        frame = 0
     }
 
     /**
-     * The animation is tied to the window, not to the Activity's lifecycle.
-     *
-     * An infinite ValueAnimator left running behind a stopped Activity keeps
-     * the process drawing forever - a battery drain nothing on screen would
-     * ever explain. Detaching is the one event that always happens.
+     * Tied to the window, not to the Activity's lifecycle. An infinite
+     * ValueAnimator left running behind a stopped Activity keeps the process
+     * drawing forever - a battery drain nothing on screen would ever explain.
      */
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -94,44 +106,57 @@ class StatusPulseView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val cx = width * 0.5f
-        val cy = height * 0.5f
-        val maxR = minOf(cx, cy)
-        if (maxR <= 0f) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val side = minOf(w, h)
+        if (side <= 0f) return
 
-        val colour = if (active) tint else idleTint
+        val cx = w * 0.5f
+        val cy = h * 0.5f
 
-        // A soft bloom under everything, so the rings emerge from something
-        // rather than floating on the flat panel background.
-        glowPaint.shader = RadialGradient(
-            cx, cy, maxR,
-            intArrayOf(
-                (colour and 0x00FFFFFF) or (if (active) 0x38000000 else 0x18000000),
-                colour and 0x00FFFFFF
-            ),
-            floatArrayOf(0f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(cx, cy, maxR, glowPaint)
+        // The view's box is BIGGER than the lamp. The halo steps outward and
+        // the view clips, so the difference between the two is exactly how far
+        // the pulse gets to travel - at the mock's own 28dp with the lamp
+        // filling it there is nowhere for it to go, and the first frame is
+        // already at the edge.
+        val core = side * 0.58f
+        val reach = (side * 0.5f) - (core * 0.5f)
 
         if (active) {
-            // Two rings, half a cycle apart, so there is always one on screen
-            // and the sequence never reads as a single repeating blink.
-            for (i in 0..1) {
-                val t = (phase + i * 0.5f) % 1f
-                val r = maxR * (0.44f + 0.54f * t)
-                val alpha = ((1f - t) * (1f - t) * 150f).toInt().coerceIn(0, 255)
-                ringPaint.color = (colour and 0x00FFFFFF) or (alpha shl 24)
-                ringPaint.strokeWidth = maxR * 0.045f * (1f - 0.5f * t)
-                canvas.drawCircle(cx, cy, r, ringPaint)
+            // One square per frame, each further out and thinner than the
+            // last. Alpha steps with it - six values, not a ramp - because a
+            // continuously fading edge is the same sub-frame smoothness the
+            // stepping exists to remove.
+            val t = frame / FRAMES.toFloat()
+            val half = core * 0.5f + reach * t
+            val alpha = ((1f - t) * 200f).toInt().coerceIn(0, 255)
+            if (alpha > 0) {
+                stroke.color = (accent and 0x00FFFFFF) or (alpha shl 24)
+                stroke.strokeWidth = border
+                val inset = border * 0.5f
+                canvas.drawRect(
+                    cx - half + inset, cy - half + inset,
+                    cx + half - inset, cy + half - inset,
+                    stroke
+                )
             }
         }
 
-        // The core holds still. It is the state; the rings are only its pulse.
-        corePaint.color = colour
-        canvas.drawCircle(cx, cy, maxR * 0.27f, corePaint)
-        ringPaint.color = (colour and 0x00FFFFFF) or 0x66000000.toInt()
-        ringPaint.strokeWidth = maxR * 0.03f
-        canvas.drawCircle(cx, cy, maxR * 0.42f, ringPaint)
+        val half = core * 0.5f
+        fill.color = if (active) accent else mute
+        canvas.drawRect(cx - half, cy - half, cx + half, cy + half, fill)
+
+        stroke.color = if (active) ink else idleEdge
+        stroke.strokeWidth = border
+        val inset = border * 0.5f
+        canvas.drawRect(
+            cx - half + inset, cy - half + inset,
+            cx + half - inset, cy + half - inset,
+            stroke
+        )
+    }
+
+    private companion object {
+        const val FRAMES = 6
     }
 }

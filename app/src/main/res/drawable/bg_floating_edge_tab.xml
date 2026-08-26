@@ -1,21 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    A stadium, not a D.
+  The handle once it is tucked against an edge.
 
-    The radii used to be pinned to the left side - 12dp on the left corners,
-    0 on the right - which is the shape for a tab docked on the RIGHT edge,
-    curving into the screen. Docked on the left, where the ball spends most of
-    its life, that put the curve against the screen border and presented the
-    square side to the player: a plain rectangle with two corners rounded off
-    somewhere they could not be seen.
-
-    A uniform radius of half the width (20dp wide, so 10dp) makes both ends
-    semicircular, so the strip reads the same whichever edge it is docked on
-    and there is no side-dependent drawable to keep in step with the dock
-    state.
+  Square on all four corners, which removes the whole reason the old drawable
+  needed a comment: a stadium has a curved side and a flat side, so it had to
+  know which edge it was docked on. A rectangle reads identically on both.
 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/floating_edge_tab_bg" />
-    <corners android:radius="10dp" />
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/px_primary" />
+    <stroke
+        android:width="@dimen/px_stroke"
+        android:color="@color/px_ink" />
 </shape>

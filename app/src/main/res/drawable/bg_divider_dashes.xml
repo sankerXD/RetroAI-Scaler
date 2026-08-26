@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The rule between sections: a run of ink blocks, 6dp on and 6dp off.
+
+  design.md §4 rules out hairlines outright. A 1dp line is the single fastest
+  way to make this palette look like a normal theme with the colours swapped -
+  every other edge on the page is 2-3dp, so a divider thinner than the borders
+  it separates reads as a rendering fault.
+
+  Give the view a height of px_stroke_bold; a line shape draws down the middle
+  of its bounds.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="line">
+    <stroke
+        android:width="@dimen/px_stroke_bold"
+        android:color="@color/px_ink"
+        android:dashWidth="6dp"
+        android:dashGap="6dp" />
+</shape>

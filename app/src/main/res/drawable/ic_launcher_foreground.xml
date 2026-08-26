@@ -1,22 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adaptive icon, foreground layer: the white counter and the letter. Both sit
-  inside the 66x66 safe zone of the 108x108 tile, so no launcher mask can crop
-  them. The blue disc they sit on is in the background layer, which is not
-  subject to that limit.
+  Adaptive icon, foreground layer: the R, cream, on the orange behind it.
+
+  A MATRIX OF LOOSE BLOCKS, NOT A STENCIL. Each cell is its own square, inset
+  inside its pitch so a gap of ground colour runs between it and its
+  neighbours. Cut as one solid shape - which is what this was - the R reads as
+  a letter that happens to have square corners; separated, it reads as
+  something assembled out of pixels, which is the whole claim the rest of this
+  design is making.
+
+  The gap is a fifth of the pitch. Any less and it closes up under
+  antialiasing at icon sizes; any more and the blocks stop grouping into
+  strokes and the letter falls apart.
+
+  All of it is one <path> with a subpath per block. The squares do not touch,
+  so there is no union to compute, but one path is one draw.
+
+  SIZED AGAINST THE VISIBLE AREA, NOT THE TILE. Only the central 72 of the 108
+  is guaranteed to survive the launcher's mask, and every launcher scales that
+  region up to fill the icon slot - so a glyph measured against the full tile
+  is always bigger on screen than the number suggests. The previous 40x48 was
+  comfortably inside the safe zone and still came out filling the icon, because
+  48 of the 72 that actually show is two thirds of it.
+
+  This is 72 of 216, and the safe zone is 144 of 216: half. That is the number
+  that matters.
+
+  Nothing else goes here - the tile itself is the background layer's job,
+  because only that layer may run into the bleed.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
+    android:viewportWidth="216"
+    android:viewportHeight="216">
 
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,54m-22.475,0a22.475,22.475 0,1 1,44.95 0a22.475,22.475 0,1 1,-44.95 0" />
-
-    <path
-        android:fillColor="#12161C"
-        android:fillType="evenOdd"
-        android:pathData="M42.661 41.994 H56.668 C61.337 41.994 64.339 44.995 64.339 48.998 C64.339 52.132 62.538 54.600 59.736 55.601 L65.339 66.006 H58.269 L53.600 56.668 H48.664 V66.006 H42.661 ZM48.664 46.663 V52.666 H56.668 C58.402 52.666 59.469 51.599 59.469 49.665 C59.469 47.730 58.402 46.663 56.668 46.663 Z" />
+        android:fillColor="#FFFEFB"
+        android:pathData="M79,73h10v10h-10zM91,73h10v10h-10zM103,73h10v10h-10zM115,73h10v10h-10zM127,73h10v10h-10zM79,85h10v10h-10zM127,85h10v10h-10zM79,97h10v10h-10zM127,97h10v10h-10zM79,109h10v10h-10zM91,109h10v10h-10zM103,109h10v10h-10zM115,109h10v10h-10zM79,121h10v10h-10zM115,121h10v10h-10zM79,133h10v10h-10zM115,133h10v10h-10zM127,133h10v10h-10z" />
 </vector>

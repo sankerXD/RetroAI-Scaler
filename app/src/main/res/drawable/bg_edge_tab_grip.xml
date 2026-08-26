@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The grip line inside the tab. Rounded to match the strip around it: a
-     hard-edged bar inside a stadium is the one detail that gives away that
-     the shape was assembled rather than drawn. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="#FFFFFF" />
-    <corners android:radius="2dp" />
+<!-- The grip bar inside the docked tab. Hard-edged, like everything else. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/px_ink" />
 </shape>

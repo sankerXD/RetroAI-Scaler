@@ -2,13 +2,19 @@
 
 # RetroAI-Scaler
 
+</div>
+
+---
+
+<div align="center">
+
+<img src="pictures/icon.png" width="200" alt="RetroAI-Scaler">
+
 **安卓掌机上的 RetroArch 实时 AI 画面增强**
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 </div>
-
----
 
 老游戏是照着小屏幕画的。到了现代掌机上被拉到 1280×960，就糊了。
 

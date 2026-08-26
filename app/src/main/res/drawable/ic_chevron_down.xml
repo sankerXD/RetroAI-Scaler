@@ -1,15 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
-    Rotated 180 degrees to signal "expanded". Drawn around the centre of a
-    24dp box so the rotation animation pivots on the arrow itself rather than
-    swinging it around a corner.
+  The expand/collapse arrow: a stepped triangle, no diagonal.
+
+  Rotated -90 to mean "shut", and drawn around the centre of the box so the
+  rotation pivots on the arrow rather than swinging it round a corner.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24"
-    android:tint="@color/text_secondary">
+    android:tint="@color/text_label">
+
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M7.41,9.29 L12,13.88 L16.59,9.29 L18,10.7 L12,16.7 L6,10.7 Z" />
+        android:pathData="M0,6h24v3h-24zM3,9h18v3h-18zM6,12h12v3h-12zM9,15h6v3h-6z" />
 </vector>
