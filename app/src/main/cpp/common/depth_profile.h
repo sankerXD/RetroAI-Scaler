@@ -81,4 +81,24 @@ void rowDepthProfile(const uint8_t* src, int width, int height, int radius,
 void boxDepthField(const uint8_t* src, int width, int height, int radius,
                    std::vector<float>& dst);
 
+/**
+ * Computes the complete per-pixel HD-2D shading multiplier at native
+ * resolution: Shape-from-Shading global light + local radiance gradient
+ * light sources + bilateral depth-jump rejection + thickness-bounded
+ * 6-step cast shadows + distance haze.
+ *
+ * Matches retroai/hd2d.py's shading_field() pixel for pixel when
+ * smoothLGlobX/Y are nullptr; when non-null, gently smooths the global
+ * artist light direction across frames.
+ */
+void computeDynamicShadingField(
+    const uint8_t* rgb,
+    const uint8_t* depth,
+    const uint8_t* uiMaskRg,
+    int width, int height,
+    float relief, float occlusion, float hazeCap, float hazeKnee,
+    std::vector<float>& dst,
+    float* smoothLGlobX = nullptr,
+    float* smoothLGlobY = nullptr);
+
 } // namespace retroai

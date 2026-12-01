@@ -180,3 +180,8 @@ The models, their training and the offline pipeline live in
 The libretro shim loads RetroArch's cores at runtime through `dlopen` and copies
 no code from them, so the two stay separable — but this project ships under the
 GPL in its own right, and any binary built from it must come with its source.
+
+All app code and ESPCN models remain under GPL-3.0; the bundled
+`retrodepth_base` depth weights (`app/src/main/assets/models/retrodepth_base.param`
+and `.bin`) are distilled from `Depth-Anything-V2-Large` and distributed under
+**CC-BY-NC-4.0** (non-commercial use only).

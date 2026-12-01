@@ -63,6 +63,15 @@ extern "C" void row_profile(const uint8_t* src, int w, int h, int r, float* dst)
     retroai::rowDepthProfile(src, w, h, r, out);
     for (size_t i = 0; i < out.size(); ++i) dst[i] = out[i];
 }
+extern "C" void dynamic_shading(const uint8_t* rgb, const uint8_t* depth,
+                                const uint8_t* uiMaskRg, int w, int h,
+                                float relief, float occlusion,
+                                float hazeCap, float hazeKnee, float* dst) {
+    std::vector<float> out;
+    retroai::computeDynamicShadingField(rgb, depth, uiMaskRg, w, h,
+                                        relief, occlusion, hazeCap, hazeKnee, out);
+    for (size_t i = 0; i < out.size(); ++i) dst[i] = out[i];
+}
 """
 
 def _ensure_numpy():
@@ -195,6 +204,70 @@ def main() -> int:
     print(f"boxDepthField matches hd2d._box to {worst:.1e}\n")
 
     from retroai import hd2d
+
+    # Pixel-by-pixel parity check for computeDynamicShadingField vs hd2d.shading_field
+    with tempfile.TemporaryDirectory() as tmp2:
+        shim = os.path.join(tmp2, "shim.cpp")
+        with open(shim, "w") as f:
+            f.write(SHIM)
+        lib = os.path.join(tmp2, "libdepth.so")
+        cmd = ["c++", "-std=c++17", "-O2", "-shared", "-fPIC",
+               f"-I{os.path.dirname(SRC)}", SRC, shim, "-o", lib]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            print("FAIL could not compile depth_profile.cpp for dynamic_shading parity")
+            print(r.stderr.strip())
+            return 1
+        dll2 = ctypes.CDLL(lib)
+        dll2.dynamic_shading.argtypes = [
+            ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8),
+            ctypes.POINTER(ctypes.c_uint8), ctypes.c_int, ctypes.c_int,
+            ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float,
+            ctypes.POINTER(ctypes.c_float),
+        ]
+
+        rng2 = np.random.default_rng(7)
+        rgb1 = rng2.integers(20, 230, (H, W, 3), dtype=np.uint8)
+        dep1 = np.full((H, W), 20, dtype=np.uint8)
+        dep1[60:130, 70:170] = 190
+        ui1 = np.zeros((H, W, 2), dtype=np.uint8)
+
+        rgb2 = rng2.integers(30, 200, (H, W, 3), dtype=np.uint8)
+        rgb2[10:50, 170:225] = 250
+        dep2 = np.tile(np.linspace(40, 210, H, dtype=np.uint8)[:, None], (1, W))
+        dep2[70:110, 90:140] = 230
+        ui2 = np.zeros((H, W, 2), dtype=np.uint8)
+        ui2[125:, :, 0] = 255
+
+        worst_dyn = 0.0
+        for label, r_u8, d_u8, u_u8 in (
+            ("silhouette_sky", rgb1, dep1, ui1),
+            ("sloped_room_ui", rgb2, dep2, ui2),
+        ):
+            out = np.zeros(H * W, np.float32)
+            dll2.dynamic_shading(
+                r_u8.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+                d_u8.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+                u_u8.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+                W, H,
+                float(hd2d.RELIEF), float(hd2d.OCCLUSION),
+                float(hd2d.HAZE_CAP), float(hd2d.HAZE_KNEE),
+                out.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            )
+            want = hd2d.shading_field(
+                r_u8.astype("float32") / 255.0,
+                d_u8.astype("float32") / 255.0,
+                u_u8[..., 0].astype("float32") / 255.0,
+            )
+            err = float(np.abs(out.reshape(H, W) - want).max())
+            worst_dyn = max(worst_dyn, err)
+            status = "ok  " if err < 1e-3 else "FAIL"
+            print(f"{status}  {label:<16} max |C++ - numpy| = {err:.2e}")
+        if worst_dyn >= 1e-3:
+            print(f"\nFAILED: dynamic_shading disagreement {worst_dyn:.2e}, tolerance 1e-3")
+            return 1
+        print(f"computeDynamicShadingField matches hd2d.shading_field to {worst_dyn:.1e}\n")
+
     shader = shader_constants()
     bad = []
     for uni, name in sorted(CONSTANTS.items()):

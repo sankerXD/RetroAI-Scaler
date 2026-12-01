@@ -150,3 +150,7 @@ ESPCN 是跑神经网络重建。倍率 1× 到 6×，选成跟屏幕实际放�
 
 转接核心是运行时 `dlopen` 加载 RetroArch 的核心，不复制它的任何代码。本项目自身以
 GPL 发布，由它构建出的二进制都要随附源码。
+
+所有应用代码与 ESPCN 模型均保留在 GPL-3.0 协议下；随包附带的 `retrodepth_base`
+深度权重（`app/src/main/assets/models/retrodepth_base.param` 与 `.bin`）由
+`Depth-Anything-V2-Large` 蒸馏而来，遵循 **CC-BY-NC-4.0** 协议（仅限非商业用途）。

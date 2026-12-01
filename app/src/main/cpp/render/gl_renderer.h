@@ -354,7 +354,7 @@ private:
      * this is set to. See section 7.
      */
     static constexpr float kDepthSmoothing = 0.55f;
-    std::vector<uint8_t> depthHistory_{};
+    static constexpr float kShadingSmoothing = 0.45f;
 
     // ---- scroll compensation -------------------------------------------
     /**
@@ -400,7 +400,7 @@ private:
      * across the screen would be far more visible than the artefact being
      * removed.
      */
-    static constexpr float kMaxScrollShift = 12.0f;
+    static constexpr float kMaxScrollShift = 6.0f;
     /** Below this a pair is not measuring the scroll, so it must not set it. */
     static constexpr float kScrollTrust = 0.55f;
     /**
@@ -649,6 +649,7 @@ private:
     int aiCalRuns_{0};
     std::vector<uint8_t> aiInput_{};
     std::vector<uint8_t> aiOutput_{};
+    std::vector<float> aiShading_{};
     /**
      * Interface-panel mask for the frame the worker just processed, produced
      * alongside the depth from the same input buffer. Detection runs on the

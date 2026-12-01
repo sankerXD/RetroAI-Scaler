@@ -437,56 +437,13 @@ vec3 bloomSample(vec2 uv) {
 }
 
 vec3 applyShading(vec2 uv, vec3 colour, vec2 texelSize) {
-    // LOD 3 is roughly an 8x8 native-pixel average - wide enough that a whole
-    // glyph and most of a sprite disappear into it, leaving only the shape of
-    // the scene, which is the only thing this depth can describe honestly.
-    float lod = uShadeRadius;
-    vec2 d1 = texelSize * 6.0;
-    float dC = depthWide(uv, lod);
-    // The gradient reads the high-passed depth so the network's built-in
-    // vertical ramp cannot become a band; the haze below reads the absolute
-    // depth, because distance is exactly what it wants to know.
-    float dL = depthDetail(uv - vec2(d1.x, 0.0), lod);
-    float dR = depthDetail(uv + vec2(d1.x, 0.0), lod);
-    float dU = depthDetail(uv - vec2(0.0, d1.y), lod);
-    float dD = depthDetail(uv + vec2(0.0, d1.y), lod);
-
-    vec2 grad = vec2(dR - dL, dD - dU);
-
-    // Centred on 1.0, never below. Lighting redistributes brightness rather
-    // than removing it - a base under one multiplies every flat region, which
-    // is most of the frame, and reads as a black sheet over the picture.
-    float lambert = clamp(1.0 + dot(grad, uLightDir) * uRelief, 0.72, 1.35);
-
-    // Distance haze, not contact shadow: far parts of the scene sit a little
-    // deeper. It is the one thing a depth map from a flat image can say with
-    // confidence, and unlike a discontinuity term it outlines nothing.
-    //
-    // The cap is applied with a SMOOTH minimum, and that is not cosmetic. With
-    // a hard clamp, 58% of all pixels sat pinned exactly at the cap: the haze
-    // was a flat constant across the whole upper frame, carrying no depth at
-    // all, and then switched on abruptly where the depth crossed the cap. The
-    // slope went from ~0 to 0.0025 per row in one step. Because the network's
-    // vertical bias puts that crossing at the same height in every game, the
-    // result was a horizontal edge across the bottom of the picture that no
-    // amount of work on the lambert term could remove - it was never in the
-    // lambert term. Rendering the field on its own shows it immediately: a
-    // uniform slab with a straight line under it.
-    float far = 1.0 - softMin((1.0 - dC) * uOcclusion, uHazeCap, uHazeKnee);
-
-    // Interface panels are 2D overlays sitting on top of the scene, not
-    // geometry, so they are handed through with the light they were drawn with.
-    //
-    // This does NOT come from the depth any more. Two attempts did and both
-    // failed, and measuring the depth against the real corpus says why: it is
-    // dominated by a vertical near/far ramp, so a panel's depth reports where
-    // on the screen it sits and nothing about what it is - a speech bubble
-    // halfway up the frame reads mid-depth, exactly like the scene behind it.
-    // There is no cut-off in that signal that separates them. The mask now
-    // comes from the panel's border in the picture itself; see ui_panels.h.
+    // Dynamic HD-2D shading multiplier (Shape-from-Shading global light +
+    // local radiance gradient + bilateral depth-jump guard + thickness-bounded
+    // cast shadows + distance haze) precomputed at native resolution on the
+    // CPU and uploaded to uDepthWideTex (R16F). Sampled with scroll compensation.
+    float lit = texture(uDepthWideTex, uv - uDepthShift / uNativeRes).r;
     float ui = texture(uUiMaskTex, uv).r;
-
-    return colour * mix(1.0, mix(lambert * far, 1.0, ui), uShadeStrength);
+    return colour * mix(1.0, mix(lit, 1.0, ui), uShadeStrength);
 }
 
 void main() {
@@ -1097,6 +1054,10 @@ void main() {
 // 60 output pixels across at 6x.
 static constexpr float kBloomThreshold = 0.72f;
 static constexpr float kBloomRadius = 10.0f;
+static constexpr float kRelief = 3.6f;
+static constexpr float kOcclusion = 0.25f;
+static constexpr float kHazeCap = 0.10f;
+static constexpr float kHazeKnee = 0.14f;
 
 static const char* BLOOM_FRAG_SRC = R"glsl(#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
@@ -1544,6 +1505,14 @@ void GlRenderer::aiWorkerLoop() {
     std::vector<uint8_t> localIn;
     std::vector<uint8_t> localOut;
     std::vector<uint8_t> localUiMask;
+    std::vector<uint8_t> prevDepth;
+    std::vector<uint8_t> smoothedDepth;
+    std::vector<float> localShading;
+    std::vector<float> prevShading;
+    std::vector<float> smoothedShading;
+    std::vector<float> warpWeight;
+    std::vector<float> stillWeight;
+    float smoothLGlobX = 0.0f, smoothLGlobY = 0.0f;
     // Previous submitted frame, kept here rather than as a member: only this
     // thread ever touches it, so it needs no lock and cannot be read half
     // written by anyone else.
@@ -1591,6 +1560,12 @@ void GlRenderer::aiWorkerLoop() {
         // has in hand. Here and not on the render thread for the same reason
         // the panel detector is here: that thread holds the pipeline mutex
         // across the whole GPU frame (10.3a) and must not grow CPU work.
+        int stepDx = 0, stepDy = 0;
+        float stepConf = 0.0f;
+        const bool hasPrevRgb = ok && wantScroll && wantUiMask &&
+                                espcnEngine_.inChannels() == 3 &&
+                                (int)prevIn.size() == w * h * 3 &&
+                                prevW == w && prevH == h;
         if (ok && wantScroll) {
             const int channels = espcnEngine_.inChannels();
             if ((int)prevIn.size() == w * h * channels && prevW == w && prevH == h) {
@@ -1609,28 +1584,9 @@ void GlRenderer::aiWorkerLoop() {
                     if (e.confidence >= kScrollTrust) {
                         seedX = (int)e.dx;
                         seedY = (int)e.dy;
-                        // SUMMED OVER A WINDOW, not exponentially averaged, and
-                        // the difference is not a matter of taste.
-                        //
-                        // Each measurement is a whole number of texels because
-                        // the game renders at whole-texel scroll positions, so
-                        // it is not a rounding of the displacement - it IS the
-                        // displacement, exactly. A walk that averages 2.2
-                        // texels per interval is really a stream of 2s and 3s,
-                        // and total distance over a window is therefore exact
-                        // while any single interval is off by up to half.
-                        //
-                        // An exponential average cannot exploit that: it leaves
-                        // a permanent fraction of the per-sample noise, and on
-                        // the device at rate 0.5 that was 16% of the velocity,
-                        // which at a 32 ms age is a 1.6 texel swing in the
-                        // applied shift - measured as 1.50, 1.58, 1.60, 1.65,
-                        // 1.69, 1.69 over consecutive windows, against 1.6
-                        // predicted. That swing is the shading appearing to
-                        // advance and fall back. A window sum has no such
-                        // residual: the errors are not independent samples of a
-                        // noise process, they are the difference between a
-                        // rounded position and a real one, and it cancels.
+                        stepDx = (int)e.dx;
+                        stepDy = (int)e.dy;
+                        stepConf = e.confidence;
                         winDy[winN % kScrollWindow] = e.dy;
                         winDx[winN % kScrollWindow] = e.dx;
                         winDt[winN % kScrollWindow] = dtMs;
@@ -1642,16 +1598,18 @@ void GlRenderer::aiWorkerLoop() {
                             sumY += winDy[i];
                             sumT += winDt[i];
                         }
+                        const float prevSpeed = std::hypot(vxSmooth, vySmooth);
                         if (sumT > 0.5f) {
                             vxSmooth = sumX / sumT;
                             vySmooth = sumY / sumT;
                         }
                         // A stop has to be immediate, and it is the one thing a
                         // window is bad at - it would keep reporting the walk
-                        // for another 200 ms. Two confident zeroes in a row is
-                        // not ambiguous: the scene is not moving, so neither
-                        // should the correction.
-                        if (e.dx == 0.0f && e.dy == 0.0f && lastWasStill) {
+                        // for another 200 ms. Clear immediately when coming to a
+                        // stop from an active scroll so compensation does not
+                        // keep sliding forward and rebound on the next sample.
+                        if (e.dx == 0.0f && e.dy == 0.0f &&
+                            (lastWasStill || prevSpeed >= 0.035f)) {
                             winN = 0;
                             vxSmooth = vySmooth = 0.0f;
                         }
@@ -1678,14 +1636,145 @@ void GlRenderer::aiWorkerLoop() {
                     lastDtMs = dtMs;
                 }
             }
+        } else if (!wantScroll) {
+            if (!prevIn.empty()) prevIn.clear();
+            if (!prevDepth.empty()) prevDepth.clear();
+            if (!prevShading.empty()) prevShading.clear();
+            smoothLGlobX = smoothLGlobY = 0.0f;
+            seedX = seedY = 0;
+            vxSmooth = vySmooth = 0.0f;
+        }
+
+        // RGB-guided motion-compensated EMA for depth & shading on worker.
+        if (ok && wantUiMask && espcnEngine_.outChannels() == 1 &&
+            localOut.size() == (size_t)w * (size_t)h) {
+            const size_t n = (size_t)w * (size_t)h;
+            const bool useWarpEma = hasPrevRgb && stepConf >= kScrollTrust &&
+                                    (stepDx != 0 || stepDy != 0);
+            if (useWarpEma) {
+                auto smoothstep01 = [](float e0, float e1, float x) -> float {
+                    float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
+                    return t * t * (3.0f - 2.0f * t);
+                };
+                warpWeight.resize(n);
+                stillWeight.resize(n);
+                for (int y = 0; y < h; ++y) {
+                    const int sy = y - stepDy;
+                    for (int x = 0; x < w; ++x) {
+                        const size_t i = (size_t)y * (size_t)w + (size_t)x;
+                        const int sx = x - stepDx;
+                        float mW = 0.0f;
+                        if (sx >= 0 && sx < w && sy >= 0 && sy < h) {
+                            const size_t wi = (size_t)sy * (size_t)w + (size_t)sx;
+                            const int diffW =
+                                std::abs((int)localIn[i * 3 + 0] - (int)prevIn[wi * 3 + 0]) +
+                                std::abs((int)localIn[i * 3 + 1] - (int)prevIn[wi * 3 + 1]) +
+                                std::abs((int)localIn[i * 3 + 2] - (int)prevIn[wi * 3 + 2]);
+                            mW = 1.0f - smoothstep01(12.0f, 60.0f, (float)diffW);
+                        }
+                        const int diffS =
+                            std::abs((int)localIn[i * 3 + 0] - (int)prevIn[i * 3 + 0]) +
+                            std::abs((int)localIn[i * 3 + 1] - (int)prevIn[i * 3 + 1]) +
+                            std::abs((int)localIn[i * 3 + 2] - (int)prevIn[i * 3 + 2]);
+                        const float mS = (1.0f - mW) *
+                                         (1.0f - smoothstep01(12.0f, 60.0f, (float)diffS));
+                        warpWeight[i] = mW;
+                        stillWeight[i] = mS;
+                    }
+                }
+            }
+
+            if (prevDepth.size() != n) {
+                prevDepth = localOut;
+            } else {
+                smoothedDepth.resize(n);
+                if (useWarpEma) {
+                    for (int y = 0; y < h; ++y) {
+                        const int sy = std::clamp(y - stepDy, 0, h - 1);
+                        for (int x = 0; x < w; ++x) {
+                            const size_t i = (size_t)y * (size_t)w + (size_t)x;
+                            const int sx = std::clamp(x - stepDx, 0, w - 1);
+                            const size_t wi = (size_t)sy * (size_t)w + (size_t)sx;
+                            const float mW = warpWeight[i];
+                            const float mS = stillWeight[i];
+                            const float hW = mW + mS;
+                            const float cur = (float)localOut[i];
+                            float outVal = cur;
+                            if (hW > 1e-4f) {
+                                const float hist = (mW * (float)prevDepth[wi] +
+                                                    mS * (float)prevDepth[i]) / hW;
+                                const float alpha = 1.0f - (1.0f - kDepthSmoothing) * hW;
+                                outVal = hist * (1.0f - alpha) + cur * alpha;
+                            }
+                            smoothedDepth[i] = (uint8_t)(outVal + 0.5f);
+                        }
+                    }
+                } else {
+                    for (size_t i = 0; i < n; ++i) {
+                        smoothedDepth[i] = (uint8_t)(prevDepth[i] * (1.0f - kDepthSmoothing)
+                                                     + localOut[i] * kDepthSmoothing + 0.5f);
+                    }
+                }
+                prevDepth = smoothedDepth;
+                localOut.swap(smoothedDepth);
+            }
+
+            if (espcnEngine_.inChannels() == 3 && localIn.size() == n * 3) {
+                const uint8_t* uiPtr =
+                    localUiMask.size() == n * 2 ? localUiMask.data() : nullptr;
+                computeDynamicShadingField(
+                    localIn.data(), localOut.data(), uiPtr, w, h,
+                    kRelief, kOcclusion, kHazeCap, kHazeKnee,
+                    localShading, &smoothLGlobX, &smoothLGlobY);
+                if (prevShading.size() != n) {
+                    prevShading = localShading;
+                } else {
+                    smoothedShading.resize(n);
+                    if (useWarpEma) {
+                        for (int y = 0; y < h; ++y) {
+                            const int sy = std::clamp(y - stepDy, 0, h - 1);
+                            for (int x = 0; x < w; ++x) {
+                                const size_t i = (size_t)y * (size_t)w + (size_t)x;
+                                const int sx = std::clamp(x - stepDx, 0, w - 1);
+                                const size_t wi = (size_t)sy * (size_t)w + (size_t)sx;
+                                const float mW = warpWeight[i];
+                                const float mS = stillWeight[i];
+                                const float hW = mW + mS;
+                                const float cur = localShading[i];
+                                float outVal = cur;
+                                if (hW > 1e-4f) {
+                                    const float hist = (mW * prevShading[wi] +
+                                                        mS * prevShading[i]) / hW;
+                                    const float alpha = 1.0f - (1.0f - kShadingSmoothing) * hW;
+                                    outVal = hist * (1.0f - alpha) + cur * alpha;
+                                }
+                                smoothedShading[i] = outVal;
+                            }
+                        }
+                    } else {
+                        for (size_t i = 0; i < n; ++i) {
+                            smoothedShading[i] = prevShading[i] * (1.0f - kShadingSmoothing)
+                                               + localShading[i] * kShadingSmoothing;
+                        }
+                    }
+                    prevShading = smoothedShading;
+                    localShading.swap(smoothedShading);
+                }
+            } else {
+                localShading.assign(n, 1.0f);
+                prevShading.clear();
+            }
+        } else if (!wantUiMask) {
+            if (!prevDepth.empty()) prevDepth.clear();
+            if (!prevShading.empty()) prevShading.clear();
+            localShading.clear();
+        }
+
+        if (ok && wantScroll) {
             prevIn = localIn;
             prevW = w;
             prevH = h;
             prevTime = jobTime;
-        } else if (!wantScroll) {
-            if (!prevIn.empty()) prevIn.clear();
-            seedX = seedY = 0;
-            vxSmooth = vySmooth = 0.0f;
         }
 
 
@@ -1754,7 +1843,12 @@ void GlRenderer::aiWorkerLoop() {
         aiBusy_ = false;
         if (ok) {
             aiOutput_.swap(localOut);
-            if (wantUiMask) aiUiMask_.swap(localUiMask);
+            if (wantUiMask) {
+                aiUiMask_.swap(localUiMask);
+                aiShading_.swap(localShading);
+            } else {
+                aiShading_.clear();
+            }
             aiResultReady_ = true;
             aiLastTimings_ = timings;
             aiScrollVx_ = vxSmooth;
@@ -2116,7 +2210,8 @@ bool GlRenderer::ensureAiTextures() {
     // can bind this between the texture existing and the first inference
     // landing, and a flat field means zero gradient, so those frames get an
     // even multiplier instead of lighting driven by whatever was in memory.
-    depthWide_.assign((size_t)w * (size_t)h, 0.5f);
+    // Neutral 1.0 multiplier before the first inference result arrives.
+    depthWide_.assign((size_t)w * (size_t)h, 1.0f);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, w, h, 0, GL_RED, GL_FLOAT,
                  depthWide_.data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -2240,30 +2335,6 @@ bool GlRenderer::runEspcnPass(GLuint externalTexId, int frameWidth, int frameHei
             depthScrollConf_ = aiScrollConf_;
             depthFrameTime_ = aiResultFrameTime_;
 
-            // Temporal average over the depth, at a FIXED rate - what it is
-            // for changed, and kDepthSmoothing carries the whole account.
-            //
-            // Short version: it is no longer suppressing estimator noise, which
-            // is what it was built for and which turned out to be
-            // shift-variance and is now fixed at source. It is softening the
-            // step a two-frame sprite animation puts through the depth, which
-            // is a real change the network is right to follow and which the
-            // lighting should not snap on.
-            //
-            // Only ever for depth. A picture must never be blended with the
-            // last one: that is motion blur, and on an upscaler it is a bug.
-            if (hd2dEnabled_ && outChannels == 1) {
-                if (depthHistory_.size() != aiOutput_.size()) {
-                    depthHistory_ = aiOutput_;
-                } else {
-                    for (size_t i = 0; i < aiOutput_.size(); ++i) {
-                        float blended = depthHistory_[i] * (1.0f - kDepthSmoothing)
-                                        + aiOutput_[i] * kDepthSmoothing;
-                        depthHistory_[i] = (uint8_t)(blended + 0.5f);
-                        aiOutput_[i] = depthHistory_[i];
-                    }
-                }
-            }
             glBindTexture(GL_TEXTURE_2D, yHiTex_);
             glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w * scale, h * scale,
@@ -2272,18 +2343,11 @@ bool GlRenderer::runEspcnPass(GLuint externalTexId, int frameWidth, int frameHei
             glBindTexture(GL_TEXTURE_2D, 0);
 
             if (yHiIsDepth_) {
-                // The blurred field the lighting takes its gradient from. Both
-                // radii are 4, so the profile describes the same field the
-                // gradient is taken from.
-                //
-                // Computed here rather than sampled as a mip in the fragment:
-                // an anchored mip does not translate with the picture, and the
-                // gradient of a field that changes shape as the scene scrolls
-                // is the wobble this whole pass was failing on. A sliding box
-                // translates exactly. It is also two running sums per pixel at
-                // 240x160 - immaterial next to the inference that just
-                // finished, and it removes a mipmap rebuild per depth frame.
-                boxDepthField(aiOutput_.data(), w, h, 4, depthWide_);
+                if (aiShading_.size() == (size_t)w * (size_t)h) {
+                    depthWide_.swap(aiShading_);
+                } else {
+                    depthWide_.assign((size_t)w * (size_t)h, 1.0f);
+                }
                 glBindTexture(GL_TEXTURE_2D, depthWideTex_);
                 glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h,
                                 GL_RED, GL_FLOAT, depthWide_.data());
@@ -2998,15 +3062,10 @@ bool GlRenderer::renderFrame(GLuint externalTexId, int frameWidth, int frameHeig
     // Light from the upper left, the direction HD-2D games are almost always
     // lit from - and the one the eye reads as "outdoors, sun".
     glUniform2f(uni_.lightDir, -0.55f, -0.80f);
-    glUniform1f(uni_.relief, 6.0f);
-    // The values of the build that was judged right on the device. The only
-    // change from it is that the cap is approached smoothly - that fixed a
-    // real crease and costs 0.7% of brightness, which is not visible.
-    glUniform1f(uni_.occlusion, 0.55f);
-    glUniform1f(uni_.hazeCap, 0.22f);
-    // Knee width. Wide enough that the cap is approached over most of the
-    // haze's range instead of being hit at one depth value.
-    glUniform1f(uni_.hazeKnee, 0.20f);
+    glUniform1f(uni_.relief, kRelief);
+    glUniform1f(uni_.occlusion, kOcclusion);
+    glUniform1f(uni_.hazeCap, kHazeCap);
+    glUniform1f(uni_.hazeKnee, kHazeKnee);
     // Native pixels between taps, and deliberately large. At 10 a whole glyph
     // and most sprites fall inside one tap spacing and average away, leaving
     // only the shape of the scene - which is the only thing this depth can
@@ -3035,17 +3094,9 @@ bool GlRenderer::renderFrame(GLuint externalTexId, int frameWidth, int frameHeig
         if (hd2dEnabled_ && depthFrameTime_.time_since_epoch().count() != 0) {
             const float ageMs = std::chrono::duration<float, std::milli>(
                 std::chrono::steady_clock::now() - depthFrameTime_).count();
-            // NOT scaled by confidence, and that was the mistake in the first
-            // version. Confidence describes how well the LATEST PAIR could be
-            // measured; it says nothing about how far the scene has moved since
-            // the depth's frame, which is what is being corrected. Multiplying
-            // the two meant one unreadable pair dropped the correction to zero
-            // and snapped the shading back to its uncompensated position -
-            // bigger and faster than the artefact it was added to remove.
-            // Confidence now gates whether the velocity is UPDATED; see the
-            // worker.
-            sx = depthScrollVx_ * ageMs;
-            sy = depthScrollVy_ * ageMs;
+            const float extrapMs = std::min(ageMs, 50.0f);
+            sx = depthScrollVx_ * extrapMs;
+            sy = depthScrollVy_ * extrapMs;
             // Checked for finiteness BEFORE the clamp, because the clamp does
             // not do it. std::min/std::max with a NaN return whichever operand
             // the comparison happens to favour, so a NaN passes straight
@@ -3256,6 +3307,7 @@ void GlRenderer::release() {
     depthBase_.clear();
     aiInput_.clear();
     aiOutput_.clear();
+    aiShading_.clear();
     aiUiMask_.clear();
     uiPanels_.reset();
     aiTexWidth_ = 0;
